@@ -286,7 +286,23 @@ TEST_CASE ("Halftime segments follow the bars, loops and the stopped transport",
     const auto input = test::sine (330.0, kRate, 1.5 * kBar / kRate);
     const auto settings = timeSettings (params::HalftimeSpeed::Half, 30.0f);
 
-    SECTION ("A loop back starts a new segment at once")
+    SECTION ("A loop of whole bars plays the loop's end out to its bar line")
+    {
+        // As in the plugin, where Pitch's latency comes first: the song wraps
+        // 100 chunks of the audio before the bar line gets here.
+        dsp::TimeModule time;
+        time.prepare ({kRate, 256, 2});
+        runPlaying (time, test::sine (330.0, kRate, 70400.0 / kRate), settings, playingAt (4.0));
+        CHECK (time.getSegmentsStarted() == 1);
+        auto wrapped = playingAt (4.0 + 70400.0 / 24000.0 - 8.0);
+        runPlaying (time, std::vector<float> (25344, 0.1f), settings, wrapped);
+        CHECK (time.getSegmentsStarted() == 1);
+        wrapped = wrapped.advancedBy (25344, kRate);
+        runPlaying (time, std::vector<float> (512, 0.1f), settings, wrapped);
+        CHECK (time.getSegmentsStarted() == 2);
+    }
+
+    SECTION ("A jump back starts a new segment at once")
     {
         dsp::TimeModule time;
         time.prepare ({kRate, 256, 2});
@@ -312,6 +328,29 @@ TEST_CASE ("Halftime segments follow the bars, loops and the stopped transport",
         time.prepare ({kRate, 256, 2});
         runPlaying (time, test::sine (330.0, kRate, 2.0 * kBar / kRate), settings, playingAt (0.0, 3));
         CHECK (time.getSegmentsStarted() == 3); // bars at 0, 3 and 6 beats; 8 beats played
+    }
+}
+
+TEST_CASE ("A halftime segment that starts during a crossfade doesn't click", "[unit][rhythm][time]")
+{
+    // A jump shortly before a bar line: the jump's crossfade (77 ms at Smooth
+    // 30%) still runs when the bar line starts the next segment.
+    const auto settings = timeSettings (params::HalftimeSpeed::Half, 30.0f);
+    for (const auto early : {10, 40, 70})
+    {
+        dsp::TimeModule time;
+        time.prepare ({kRate, 256, 2});
+        const auto tone = test::sine (110.0, kRate, 1.0);
+        runPlaying (time, tone, settings, playingAt (1.0));
+        const auto out = runPlaying (time, tone, settings, playingAt (8.0 - early * 0.002));
+
+        auto step = 0.0f;
+        for (std::size_t i = 1; i < out.size(); ++i)
+            step = std::max (step, std::abs (out[i] - out[i - 1]));
+        INFO (early << " ms before the bar line: largest step " << step);
+        // 0.5 × 2π × 110 / 48000 = 0.0072 is the tone's own; fades add a little.
+        CHECK (step < 0.02f);
+        CHECK (time.getSegmentsStarted() == 3);
     }
 }
 

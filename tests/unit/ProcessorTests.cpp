@@ -9,9 +9,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <atomic>
 #include <cmath>
 #include <limits>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace thunder;
@@ -622,4 +624,52 @@ TEST_CASE ("Restoring state puts back switches a host left between on and off", 
     p->sendValueChangedMessageToListeners (0.2f);
     processor.setStateInformation (saved.getData(), static_cast<int> (saved.getSize()));
     CHECK_THAT (p->getValue(), WithinAbs (1.0, 1e-6));
+}
+
+TEST_CASE ("Closing instances on a busy computer never kills a thread", "[unit][plugin]")
+{
+    // JUCE logs when it gives up waiting for a thread and kills it. A killed
+    // thread can take a lock of the operating system with it, after which the
+    // host freezes.
+    struct KillCounter final : juce::Logger
+    {
+        void logMessage (const juce::String& message) override
+        {
+            if (message.contains ("killing thread"))
+                ++kills;
+        }
+        std::atomic<int> kills{0};
+    };
+    KillCounter counter;
+    juce::Logger::setCurrentLogger (&counter);
+
+    // Every core has something to do.
+    std::atomic<bool> done{false};
+    std::vector<std::thread> busy;
+    for (unsigned i = 0; i < std::max (1u, std::thread::hardware_concurrency()); ++i)
+        busy.emplace_back (
+            [&done]
+            {
+                while (!done.load (std::memory_order_relaxed))
+                {
+                }
+            });
+
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                            .getChildFile ("ThunderBusyTests-" + juce::Uuid().toString());
+    for (int i = 0; i < 4 && counter.kills.load() == 0; ++i)
+    {
+        ThunderProcessor processor;
+        processor.getPresetManager().setUserFolder (folder);
+        processor.prepareToPlay (48000.0, 512); // starts the analysis thread
+        processor.getPresetManager().rescan();  // … and the preset scan
+        juce::Thread::sleep (50);
+    }
+
+    done.store (true);
+    for (auto& thread : busy)
+        thread.join();
+    juce::Logger::setCurrentLogger (nullptr);
+    folder.deleteRecursively();
+    CHECK (counter.kills.load() == 0);
 }

@@ -22,7 +22,7 @@ namespace thunder::dsp
 // - Spectral mode (v2.0) ducks like Envelope until then.
 // - It runs after Auto Gain, not in the module chain, so the slow loudness
 //   correction doesn't undo it (PRD DEC-051). It switches itself: off fades
-//   the amount to zero over 20 ms, and fully off it costs nothing.
+//   the reduction out over 20 ms, whatever Release is, and then costs nothing.
 class DuckModule final : public Module
 {
 public:
@@ -40,7 +40,7 @@ public:
     static float reductionDb (float keyDb, float share) noexcept;
 
     // The reduction applied to the last sample, for the meter (dB, ≥ 0).
-    float getReductionDb() const noexcept { return lastReductionDb; }
+    float getReductionDb() const noexcept { return lastAppliedDb; }
 
 private:
     double sampleRate = 44100.0;
@@ -49,8 +49,10 @@ private:
     float peakReleaseCoeff = 0.0f;
     util::LinearSmoother amount;
     util::LinearSmoother releaseMs;
+    util::LinearSmoother presence; // 1 = on, 0 = off: scales the reduction, so switching never jumps
     bool firstChunk = true;
-    float lastReductionDb = 0.0f;
+    float reduction = 0.0f;     // in dB, following the wanted one
+    float lastAppliedDb = 0.0f; // the same with `presence`
 };
 
 } // namespace thunder::dsp

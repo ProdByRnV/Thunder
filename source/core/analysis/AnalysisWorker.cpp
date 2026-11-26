@@ -21,15 +21,21 @@ AnalysisWorker::~AnalysisWorker()
 {
     tap.setEnabled (false);
     latestJob.fetch_add (1); // cancels a load in progress
-    stopThread (4000);
+    stopThread (-1); // waits, never kills: see start()
 }
 
 void AnalysisWorker::start()
 {
     tap.allocate();
     tap.setEnabled (liveOn.load());
+
+    // Normal priority, although nothing here is urgent. While a thread starts
+    // or ends it holds a lock that every other thread of the process needs (the
+    // loader lock on Windows), and on a busy computer a low-priority one can
+    // wait many seconds for its turn. For the same reason a thread that is slow
+    // to stop is waited for: killing it there would freeze the whole host.
     if (!isThreadRunning())
-        startThread (juce::Thread::Priority::low);
+        startThread (juce::Thread::Priority::normal);
 }
 
 void AnalysisWorker::setLiveDetection (bool on)

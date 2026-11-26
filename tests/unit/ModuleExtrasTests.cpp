@@ -132,6 +132,42 @@ TEST_CASE ("Duck works in Layer Only, after Auto Gain, and off it changes nothin
     CHECK (renderEngine (again, input, p) == off);
 }
 
+TEST_CASE ("Switching Duck off or its Amount to nothing never jumps, however long its Release", "[unit][duck]")
+{
+    for (const auto release : {10.0f, 150.0f, 1000.0f})
+        for (const auto bySwitch : {true, false})
+        {
+            CAPTURE (release, bySwitch);
+            dsp::DuckModule duck;
+            duck.prepare ({kRate, 256, 2});
+            auto p = ParamSnapshot::defaults();
+            p.set (ParamId::duckOn, 1.0f);
+            p.set (ParamId::duckAmount, 100.0f);
+            p.set (ParamId::duckRelease, release);
+
+            // A level layer fully ducked by a loud, level melody, until Duck
+            // goes off halfway.
+            const std::vector<float> key (static_cast<std::size_t> (4.0 * kRate), 0.5f);
+            std::vector<float> layer (key.size(), 0.25f), right = layer;
+            for (std::size_t from = 0; from < layer.size(); from += 256)
+            {
+                if (from >= layer.size() / 2)
+                    p.set (bySwitch ? ParamId::duckOn : ParamId::duckAmount, 0.0f);
+                float* channels[] = {layer.data() + from, right.data() + from};
+                const float* keys[] = {key.data() + from, key.data() + from};
+                juce::dsp::AudioBlock<float> block (channels, 2, std::min<std::size_t> (256, layer.size() - from));
+                duck.process (block, ProcessContext{TransportState{}, p, keys});
+            }
+
+            auto largest = 0.0f;
+            for (auto i = layer.size() / 2; i < layer.size(); ++i)
+                largest = std::max (largest, std::abs (layer[i] - layer[i - 1]));
+            CHECK (largest < 0.002f); // the whole way up in no less than about 3 ms
+            // Off, it is back at once; with Amount at nothing, as Release says.
+            CHECK (layer.back() > (bySwitch ? 0.2499f : 0.15f));
+        }
+}
+
 // ---- Autopan -------------------------------------------------------------------------------------------------------
 
 TEST_CASE ("Autopan sweeps the layer on the song's beat", "[unit][width]")

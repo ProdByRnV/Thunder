@@ -13,9 +13,10 @@ namespace
 constexpr double kGrainSeconds = 0.040;
 constexpr double kSearchSeconds = 0.010;
 constexpr double kMatchSeconds = 0.008;
-constexpr double kMatchRate = 16000.0;    // the similarity is measured at about this rate
-constexpr double kMinFadeSeconds = 0.002; // the shortest segment crossfade
-constexpr double kMaxFadeShare = 0.125;   // Smooth 100%: an eighth of the bar
+constexpr double kMatchRate = 16000.0;      // the similarity is measured at about this rate
+constexpr double kMinFadeSeconds = 0.002;   // the shortest segment crossfade
+constexpr double kMaxFadeShare = 0.125;     // Smooth 100%: an eighth of the bar
+constexpr double kSamePlaceSeconds = 0.002; // as close as MusicalClock's positions are
 
 double speedFor (params::HalftimeSpeed speed) noexcept
 {
@@ -59,6 +60,9 @@ void TimeModule::reset() noexcept
         v = {};
     live = 0;
     fadePosition = 1.0;
+    previousLevel = 1.0;
+    cutLevel = 0.0;
+    nextIntoBar = -1.0;
     lastSegmentStart = -1;
     segmentsStarted = 0;
 }
@@ -90,10 +94,21 @@ void TimeModule::process (juce::dsp::AudioBlock<float>& block, const ProcessCont
     const auto barSamples = position.quarterNotesPerBar * position.samplesPerQuarter;
     const auto intoBar = (position.ppq - position.barStart) * position.samplesPerQuarter;
 
+    // After a jump by whole bars (a loop) the song is at the same place in the
+    // bar: nothing to do, unless the bar line itself was skipped.
+    const auto barLength = position.quarterNotesPerBar;
+    const auto quartersIntoBar = position.ppq - position.barStart;
+    const auto ahead = std::remainder (quartersIntoBar - nextIntoBar, barLength);
+    const auto carriesOn =
+        nextIntoBar >= 0.0 && std::abs (ahead) * position.samplesPerQuarter <= kSamePlaceSeconds * sampleRate;
+    const auto skippedLine = nextIntoBar - quartersIntoBar > 0.5 * barLength;
+    const auto jumped = position.jumped && (!carriesOn || skippedLine);
+    nextIntoBar = std::fmod (quartersIntoBar + numSamples / position.samplesPerQuarter, barLength);
+
     // The first sample at or after a bar line starts the segment. When the line
     // falls after the previous chunk's last sample, that is this chunk's first.
     int barLineAt = -1;
-    if (position.jumped || intoBar < 1.0 - 1.0e-9)
+    if (jumped || intoBar < 1.0 - 1.0e-9)
         barLineAt = 0;
     else if (const auto toNext = std::ceil (barSamples - intoBar - 1.0e-6); toNext < numSamples)
         barLineAt = std::max (0, static_cast<int> (toNext));
@@ -123,6 +138,18 @@ void TimeModule::startSegment (std::int64_t now, double speed, double crossfadeS
     auto& previous = voices[static_cast<std::size_t> (live)];
     if (previous.active)
     {
+        auto level = 1.0;
+        if (fadePosition < 1.0)
+        {
+            // Still fading: the voice that was coming in fades out from where
+            // it is, and the one that was going out goes quickly.
+            const auto angle = fadePosition * juce::MathConstants<double>::halfPi;
+            cut = voices[static_cast<std::size_t> (live ^ 1)];
+            cutLevel = previousLevel * std::cos (angle);
+            level = std::sin (angle);
+        }
+        previousLevel = level;
+
         // The old voice fades out while the new one comes in.
         live ^= 1;
         fadePosition = 0.0;
@@ -152,19 +179,30 @@ void TimeModule::renderSample (std::int64_t now, float& left, float& right) noex
         return;
 
     auto& old = voices[static_cast<std::size_t> (live ^ 1)];
-    float oldLeft = 0.0f, oldRight = 0.0f;
-    renderVoice (old, now, oldLeft, oldRight);
 
     // Equal power: the two segments hold unrelated audio.
     const auto angle = static_cast<float> (fadePosition * juce::MathConstants<double>::halfPi);
     const auto gainIn = std::sin (angle);
-    const auto gainOut = std::cos (angle);
-    left = left * gainIn + oldLeft * gainOut;
-    right = right * gainIn + oldRight * gainOut;
+    left *= gainIn;
+    right *= gainIn;
+    addVoice (old, previousLevel * static_cast<double> (std::cos (angle)), now, left, right);
+    if (cutLevel > 0.0)
+    {
+        addVoice (cut, cutLevel, now, left, right);
+        cutLevel -= 1.0 / (kMinFadeSeconds * sampleRate);
+    }
 
     fadePosition += fadeStep;
     if (fadePosition >= 1.0)
         old.active = false;
+}
+
+void TimeModule::addVoice (Voice& voice, double level, std::int64_t now, float& left, float& right) noexcept
+{
+    float voiceLeft = 0.0f, voiceRight = 0.0f;
+    renderVoice (voice, now, voiceLeft, voiceRight);
+    left += voiceLeft * static_cast<float> (level);
+    right += voiceRight * static_cast<float> (level);
 }
 
 void TimeModule::renderVoice (Voice& voice, std::int64_t now, float& left, float& right) noexcept

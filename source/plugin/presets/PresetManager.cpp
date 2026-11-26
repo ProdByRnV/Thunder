@@ -51,23 +51,25 @@ public:
     {
     }
 
-    ~Scanner() override { stopThread (4000); }
+    // Stopping waits for the thread and never kills it, and it runs at normal
+    // priority: anything else could freeze the host (see AnalysisWorker::start).
+    ~Scanner() override { stopThread (-1); }
 
     void start (const juce::File& folder)
     {
-        stopThread (4000);
+        stopThread (-1);
         {
             const std::lock_guard lock (mutex);
             scanFolder = folder;
             result.reset();
         }
-        startThread (juce::Thread::Priority::background);
+        startThread (juce::Thread::Priority::normal);
     }
 
     // Stops a running scan and forgets any result it had.
     void stop()
     {
-        stopThread (4000);
+        stopThread (-1);
         const std::lock_guard lock (mutex);
         result.reset();
     }

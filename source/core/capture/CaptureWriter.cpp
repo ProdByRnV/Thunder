@@ -22,7 +22,7 @@ CaptureWriter::CaptureWriter (CaptureController& c)
 
 CaptureWriter::~CaptureWriter()
 {
-    stopThread (4000);
+    stopThread (-1); // waits, never kills: that could freeze the host (see AnalysisWorker::start)
     discard();
 }
 

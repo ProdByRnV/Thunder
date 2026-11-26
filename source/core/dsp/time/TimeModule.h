@@ -35,12 +35,15 @@ namespace thunder::dsp
 //   the segment start, which is "now"). The first grain of a segment is the
 //   input itself.
 // - Segments start on the song's bar lines while the host plays, and on bars
-//   counted at its tempo while it is stopped (MusicalClock). A jump or a loop
-//   starts a new segment there; the next bar line is where the grid takes over
-//   again.
+//   counted at its tempo while it is stopped (MusicalClock). A jump starts a
+//   new segment there; the next bar line is where the grid takes over again. A
+//   loop of whole bars is no jump: the same place in a bar carries on, so the
+//   end of the loop plays out to its bar line.
 // - At each segment start the previous segment's voice keeps playing and
 //   crossfades (equal power) into the new one. Smooth sets the length: 2 ms at
-//   0% (just enough to avoid a click) up to an eighth of the bar at 100%.
+//   0% (just enough to avoid a click) up to an eighth of the bar at 100%. A
+//   segment that starts while the last crossfade still runs takes over from
+//   where the levels are, and what was fading out is gone within 2 ms.
 // - Speed changes apply from the next segment.
 // - Bars longer than 8 s (very slow tempos) are cut into 8 s segments; that
 //   bounds the history the module keeps.
@@ -79,6 +82,7 @@ private:
 
     void startSegment (std::int64_t now, double speed, double crossfadeSamples) noexcept;
     void renderSample (std::int64_t now, float& left, float& right) noexcept;
+    void addVoice (Voice& voice, double level, std::int64_t now, float& left, float& right) noexcept;
     void renderVoice (Voice& voice, std::int64_t now, float& left, float& right) noexcept;
     std::int64_t chooseSource (const Voice& voice, std::int64_t now) const noexcept;
     float mid (std::int64_t index) const noexcept;
@@ -101,6 +105,10 @@ private:
     int live = 0;              // the voice of the current segment
     double fadePosition = 1.0; // 0 … 1 while the previous voice fades out
     double fadeStep = 1.0;
+    double previousLevel = 1.0; // of the voice fading out, when its fade began
+    Voice cut;                  // a voice whose fade was interrupted ...
+    double cutLevel = 0.0;      // ... and its level, falling to 0
+    double nextIntoBar = -1.0;  // where in the bar the next chunk starts if the song just plays on (quarter notes)
     std::int64_t lastSegmentStart = -1;
     std::int64_t segmentsStarted = 0;
 };
