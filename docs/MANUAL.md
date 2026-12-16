@@ -277,6 +277,8 @@ A **source** is a melody Thunder keeps for reference: it appears across the top 
 - **Capture your input** with the capture bar set to Input: the file starts exactly on the bar and becomes the source.
 - **✕** removes the source.
 
+Under the source's name Thunder sums up the melody, for example `A3–A#4 · 2.5 notes/s · warm, soft · −18 LUFS`: its lowest and highest note (A4 is 440 Hz), how many notes or chords start each second, its tone (dark, warm or bright), its attacks (soft, firm or sharp) and its loudness. Drums and noise have no note range. Hover over the strip to read it in full.
+
 Your project remembers the source. Sources up to about half a minute are also saved inside the project, so they come back even if the file moves. If a file can't be found, Thunder says so and offers **Locate…**.
 
 ## Visualiser and meters

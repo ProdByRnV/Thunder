@@ -10,6 +10,51 @@ namespace thunder::ui
 using namespace theme;
 using Phase = analysis::AnalysisWorker::SourcePhase;
 
+namespace
+{
+// Where the words change (brightness in Hz, attack sharpness 0–1).
+constexpr float kWarmFromHz = 600.0f;
+constexpr float kBrightFromHz = 1800.0f;
+constexpr float kFirmFrom = 0.35f;
+constexpr float kSharpFrom = 0.70f;
+
+// "A#4": octaves as in scientific pitch notation (A4 = 440 Hz).
+juce::String noteName (int note)
+{
+    return juce::String (std::string (params::kKeyRootNames[static_cast<std::size_t> (note % 12)])) +
+           juce::String (note / 12 - 1);
+}
+
+juce::String brightnessWord (float hz)
+{
+    return hz < kWarmFromHz ? "dark" : hz < kBrightFromHz ? "warm" : "bright";
+}
+
+juce::String attackWord (float sharpness)
+{
+    return sharpness < kFirmFrom ? "soft" : sharpness < kSharpFrom ? "firm" : "sharp";
+}
+
+juce::String loudnessText (float lufs)
+{
+    const auto rounded = juce::roundToInt (lufs);
+    return (rounded < 0 ? juce::String::fromUTF8 ("\xe2\x88\x92") : juce::String()) +
+           juce::String (std::abs (rounded)) + " LUFS";
+}
+
+juce::String melodyTooltip (const analysis::AnalysisResult& m)
+{
+    if (!m.valid)
+        return {};
+    juce::String text = "What Thunder hears in this source: ";
+    if (m.hasRegister)
+        text += "notes from " + noteName (m.lowNote) + " to " + noteName (m.highNote) + ", ";
+    return text + juce::String (m.notesPerSecond, 1) + " notes or chords a second, a " +
+           brightnessWord (m.brightnessHz) + " tone with " + attackWord (m.attackSharpness) + " attacks, at " +
+           loudnessText (m.loudnessLufs) + ".";
+}
+} // namespace
+
 SourceStrip::SourceStrip()
     : removeButton ("Remove the source", icons::close())
 {
@@ -28,6 +73,8 @@ void SourceStrip::setStatus (const analysis::AnalysisWorker::SourceStatus& newSt
     status = newStatus;
     setVisible (status.phase != Phase::None);
     setDescription (getCaption());
+    setTooltip (status.phase == Phase::Ready && status.buffer != nullptr ? melodyTooltip (status.buffer->melody)
+                                                                         : juce::String());
     repaint();
 }
 
@@ -62,6 +109,8 @@ juce::String SourceStrip::getCaption() const
         case Phase::None:
             return {};
         case Phase::Loading:
+            if (status.progress >= 1.0f)
+                return status.name + dot + "Analysing";
             return status.name + dot + "Loading " + juce::String (juce::roundToInt (status.progress * 100.0f)) + "%";
         case Phase::Failed:
             return status.name + dot + source::describe (status.error);
@@ -73,9 +122,26 @@ juce::String SourceStrip::getCaption() const
     auto text = status.name + dot +
                 (b.fromCapture && b.bars > 0 ? juce::String (b.bars) + (b.bars == 1 ? " bar" : " bars")
                                              : juce::String (b.getSeconds(), 1) + " s");
-    if (b.key.valid)
-        text += dot + KeyBadge::keyName (b.key);
+    if (b.melody.key.valid)
+        text += dot + KeyBadge::keyName (b.melody.key);
+    if (b.melody.valid)
+        text += dot + describeMelody (b.melody);
     return text;
+}
+
+juce::String SourceStrip::describeMelody (const analysis::AnalysisResult& melody)
+{
+    if (!melody.valid)
+        return {};
+    const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+    juce::String text;
+    if (melody.hasRegister)
+        text = noteName (melody.lowNote) +
+               (melody.highNote > melody.lowNote ? juce::String::fromUTF8 ("\xe2\x80\x93") + noteName (melody.highNote)
+                                                 : juce::String()) +
+               dot;
+    return text + juce::String (melody.notesPerSecond, 1) + " notes/s" + dot + brightnessWord (melody.brightnessHz) +
+           ", " + attackWord (melody.attackSharpness) + dot + loudnessText (melody.loudnessLufs);
 }
 
 std::vector<float> SourceStrip::barLinePositions() const
@@ -124,7 +190,21 @@ void SourceStrip::paint (juce::Graphics& g)
 
     g.setColour (status.phase == Phase::Failed ? colour::stateError : colour::textPrimary);
     g.setFont (fonts::ui (type::body));
-    g.drawFittedText (status.name, nameArea.reduced (space::s1, 0), juce::Justification::centredLeft, 1);
+    auto text = nameArea.reduced (space::s1, 0);
+    if (status.phase == Phase::Ready && status.buffer != nullptr && status.buffer->melody.valid)
+    {
+        // The name, and what the melody is like under it.
+        text = text.reduced (0, space::s1);
+        const auto readout = text.removeFromBottom (text.getHeight() / 2);
+        g.drawFittedText (status.name, text, juce::Justification::centredLeft, 1);
+        g.setColour (colour::textSecondary);
+        g.setFont (fonts::ui (type::caption));
+        g.drawFittedText (describeMelody (status.buffer->melody), readout, juce::Justification::centredLeft, 1);
+    }
+    else
+    {
+        g.drawFittedText (status.name, text, juce::Justification::centredLeft, 1);
+    }
 
     const auto wave = waveArea.toFloat();
     if (status.phase == Phase::Loading)
@@ -137,11 +217,11 @@ void SourceStrip::paint (juce::Graphics& g)
         g.fillRoundedRectangle (track.withWidth (track.getWidth() * status.progress), radius::sm);
         g.setColour (colour::textSecondary);
         g.setFont (fonts::ui (type::caption));
-        g.drawText ("Loading", keyArea, juce::Justification::centredRight);
+        g.drawText (status.progress >= 1.0f ? "Analysing" : "Loading", keyArea, juce::Justification::centredRight);
         return;
     }
 
-    if (status.phase == Phase::Failed)
+    if (status.phase == Phase::Failed) // why
     {
         g.setColour (colour::stateError);
         g.setFont (fonts::ui (type::caption));
@@ -180,7 +260,7 @@ void SourceStrip::paint (juce::Graphics& g)
     for (const auto x : barLinePositions())
         g.drawVerticalLine (juce::roundToInt (x), wave.getY(), wave.getBottom());
 
-    if (const auto& key = status.buffer->key; key.valid)
+    if (const auto& key = status.buffer->melody.key; key.valid)
     {
         g.setColour (colour::textSecondary);
         g.setFont (fonts::ui (type::caption));

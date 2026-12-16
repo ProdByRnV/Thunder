@@ -358,7 +358,7 @@ namespace visualiser
 {
 // Source (§16.2): the strip at the top of the well, and the drop target.
 inline constexpr int sourceStripHeight = 40;
-inline constexpr int sourceNameWidth = 200;
+inline constexpr int sourceNameWidth = 264; // fits the melody readout under the name
 inline constexpr int sourceKeyWidth = 120;
 inline constexpr float sourceStripOpacity = 0.92f; // the strip's background over the waveform
 inline constexpr float dropDash = 6.0f;            // the dashed outline while a file is dragged over

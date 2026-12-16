@@ -20,11 +20,15 @@ add_library(ThunderCore INTERFACE)
 target_include_directories(ThunderCore INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
 
 target_sources(ThunderCore INTERFACE
+    core/analysis/AnalysisResult.cpp
+    core/analysis/AnalysisResult.h
     core/analysis/AnalysisTap.h
     core/analysis/AnalysisWorker.cpp
     core/analysis/AnalysisWorker.h
     core/analysis/KeyDetector.cpp
     core/analysis/KeyDetector.h
+    core/analysis/MelodyAnalyzer.cpp
+    core/analysis/MelodyAnalyzer.h
     core/capture/LoopFold.cpp
     core/capture/LoopFold.h
     core/source/SourceBuffer.h

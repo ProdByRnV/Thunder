@@ -1,5 +1,7 @@
 #include "SourceLoader.h"
 
+#include "core/analysis/MelodyAnalyzer.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -141,7 +143,7 @@ std::shared_ptr<const juce::MemoryBlock> encodeEmbedded (const SourceBuffer& sou
     return block;
 }
 
-void finishSource (SourceBuffer& source)
+void finishSource (SourceBuffer& source, const std::function<bool()>& keepGoing)
 {
     const auto frames = source.audio.getNumSamples();
     source.peaks.assign (SourceBuffer::kPeakCount, 0.0f);
@@ -159,7 +161,7 @@ void finishSource (SourceBuffer& source)
         }
     }
 
-    source.key = analysis::KeyDetector::analyse (source.audio, source.sampleRate);
+    source.melody = analysis::MelodyAnalyzer::analyse (source.audio, source.sampleRate, keepGoing);
 }
 
 juce::String describe (LoadError error)

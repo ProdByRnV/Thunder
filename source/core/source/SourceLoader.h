@@ -58,8 +58,9 @@ LoadResult loadEmbedded (const juce::MemoryBlock& data, const Progress& progress
 // larger than kMaxEmbeddedBytes.
 std::shared_ptr<const juce::MemoryBlock> encodeEmbedded (const SourceBuffer& source);
 
-// [BG] Works out what the UI shows (peaks) and the source's key.
-void finishSource (SourceBuffer& source);
+// [BG] Works out what the UI shows (peaks) and describes the melody. Asks
+// `keepGoing` now and then; once that returns false the source is left unfinished.
+void finishSource (SourceBuffer& source, const std::function<bool()>& keepGoing = {});
 
 // A short sentence for the UI.
 juce::String describe (LoadError error);

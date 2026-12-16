@@ -5,6 +5,10 @@ Each release's notes on GitHub are taken from its section below.
 
 ## Unreleased
 
+- The **source strip** now describes the melody under its name: its lowest and highest note, how many notes start each second, whether its tone is dark, warm or bright and its attacks soft, firm or sharp, and its loudness in LUFS. Hover over the strip to read it in full.
+
+## 1.0.0
+
 - Runs as a VST3 and CLAP plugin on Windows, macOS and Linux, as an AU on macOS, and as an LV2 on Linux.
 - Every control can be automated in your DAW and is saved with your project. Changes are smoothed, so moving a control or automating it never clicks, and projects saved with earlier versions keep loading.
 - Bypassing Thunder in your DAW keeps the track in time and fades smoothly, also on mono tracks.

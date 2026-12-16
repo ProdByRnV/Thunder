@@ -206,9 +206,9 @@ TEST_CASE ("A loaded source knows its key and its shape", "[unit][source][key]")
     buffer->sampleRate = 48000.0;
     source::finishSource (*buffer);
 
-    CHECK (buffer->key.valid);
-    CHECK (buffer->key.root == KeyRoot::D);
-    CHECK (buffer->key.scale == Scale::NaturalMinor);
+    CHECK (buffer->melody.key.valid);
+    CHECK (buffer->melody.key.root == KeyRoot::D);
+    CHECK (buffer->melody.key.scale == Scale::NaturalMinor);
     REQUIRE (buffer->peaks.size() == static_cast<std::size_t> (source::SourceBuffer::kPeakCount));
     CHECK (*std::max_element (buffer->peaks.begin(), buffer->peaks.end()) > 0.2f);
 }
@@ -307,8 +307,8 @@ TEST_CASE ("The worker loads a dropped file as the source", "[unit][source]")
     const auto status = serviced (worker);
     REQUIRE (status.phase == AnalysisWorker::SourcePhase::Ready);
     REQUIRE (status.buffer != nullptr);
-    CHECK (status.buffer->key.root == KeyRoot::D);
-    CHECK (status.buffer->key.scale == Scale::NaturalMinor);
+    CHECK (status.buffer->melody.key.root == KeyRoot::D);
+    CHECK (status.buffer->melody.key.scale == Scale::NaturalMinor);
     CHECK_FALSE (status.buffer->fromCapture);
     CHECK (juce::exactlyEqual (status.progress, 1.0f));
 
@@ -393,7 +393,7 @@ TEST_CASE ("A project's source comes back from its file, or from its copy when t
         REQUIRE (status.phase == AnalysisWorker::SourcePhase::Ready);
         CHECK (status.usedSavedCopy);
         CHECK (status.name == "loop.wav");
-        CHECK (status.buffer->key.root == KeyRoot::D);
+        CHECK (status.buffer->melody.key.root == KeyRoot::D);
         CHECK (reopened.getSourceRef().path == file.getFullPathName());
         CHECK (reopened.getSourceRef().embedded != nullptr);
     }
@@ -527,7 +527,7 @@ TEST_CASE ("A dropped source is saved with the project and comes back", "[unit][
         REQUIRE (status.phase == AnalysisWorker::SourcePhase::Ready);
         CHECK (status.name == "hook.flac");
         CHECK_FALSE (status.usedSavedCopy);
-        CHECK (status.buffer->key.root == KeyRoot::D);
+        CHECK (status.buffer->melody.key.root == KeyRoot::D);
     }
 
     REQUIRE (file.deleteFile());

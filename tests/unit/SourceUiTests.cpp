@@ -13,6 +13,7 @@
 #include "plugin/ThunderEditor.h"
 #include "plugin/ThunderProcessor.h"
 #include "plugin/ui/ParamUi.h"
+#include "plugin/ui/theme/ThunderFonts.h"
 #include "plugin/ui/theme/ThunderTheme.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -232,6 +233,9 @@ TEST_CASE ("A dropped file becomes the source, shown with its key", "[unit][ui][
     CHECK (strip.isVisible());
     CHECK (strip.getCaption().startsWith ("riff.wav"));
     CHECK (strip.getCaption().contains ("D minor"));
+    CHECK (strip.getCaption().contains (juce::String::fromUTF8 ("A3\xe2\x80\x93"
+                                                                "A4"))); // its register
+    CHECK (strip.getTooltip().contains ("notes from A3 to A4"));
     CHECK (strip.getBounds().getHeight() == ui::theme::visualiser::sourceStripHeight);
 
     // The badge reads the source's key, not the input's.
@@ -244,6 +248,64 @@ TEST_CASE ("A dropped file becomes the source, shown with its key", "[unit][ui][
     CHECK_FALSE (strip.isVisible());
     CHECK (f.processor.getAnalysisWorker().getSourceRef().isEmpty());
     CHECK (f.editor->getTopBar().getKeyBadge().getShown().from == "the input");
+}
+
+TEST_CASE ("The source strip says when it is analysing", "[unit][ui][source]")
+{
+    AnalysisWorker::SourceStatus status;
+    status.phase = AnalysisWorker::SourcePhase::Loading;
+    status.name = "riff.wav";
+    status.progress = 0.4f;
+    ui::SourceStrip strip;
+    strip.setStatus (status);
+    CHECK (strip.getCaption().endsWith ("Loading 40%"));
+    status.progress = 1.0f; // decoded; the melody is next
+    strip.setStatus (status);
+    CHECK (strip.getCaption().endsWith ("Analysing"));
+}
+
+TEST_CASE ("The source strip sums up the melody", "[unit][ui][source][melody]")
+{
+    analysis::AnalysisResult melody;
+    CHECK (ui::SourceStrip::describeMelody (melody).isEmpty());
+
+    melody.valid = true;
+    melody.hasRegister = true;
+    melody.lowNote = 57;
+    melody.highNote = 70;
+    melody.notesPerSecond = 2.46f;
+    melody.brightnessHz = 900.0f;
+    melody.attackSharpness = 0.2f;
+    melody.loudnessLufs = -18.4f;
+    const auto expected = [] (const char* text) { return juce::String::fromUTF8 (text); };
+    CHECK (ui::SourceStrip::describeMelody (melody) ==
+           expected ("A3\xe2\x80\x93"
+                     "A#4 \xc2\xb7 2.5 notes/s \xc2\xb7 warm, soft \xc2\xb7 \xe2\x88\x92"
+                     "18 LUFS"));
+
+    melody.brightnessHz = 3000.0f;
+    melody.attackSharpness = 0.9f;
+    melody.highNote = 57; // one note
+    CHECK (ui::SourceStrip::describeMelody (melody) ==
+           expected ("A3 \xc2\xb7 2.5 notes/s \xc2\xb7 bright, sharp \xc2\xb7 \xe2\x88\x92"
+                     "18 LUFS"));
+
+    melody.brightnessHz = 300.0f;
+    melody.attackSharpness = 0.5f;
+    melody.hasRegister = false; // drums
+    CHECK (ui::SourceStrip::describeMelody (melody) == expected ("2.5 notes/s \xc2\xb7 dark, firm \xc2\xb7 \xe2\x88\x92"
+                                                                 "18 LUFS"));
+
+    // The widest readout fits its place without being squeezed.
+    melody.hasRegister = true;
+    melody.lowNote = 34;
+    melody.highNote = 82;
+    melody.notesPerSecond = 12.5f;
+    melody.brightnessHz = 3000.0f;
+    melody.attackSharpness = 0.9f;
+    const auto font = ui::fonts::ui (ui::theme::type::caption);
+    CHECK (juce::GlyphArrangement::getStringWidth (font, ui::SourceStrip::describeMelody (melody)) <=
+           static_cast<float> (ui::theme::visualiser::sourceNameWidth - 2 * ui::theme::space::s1));
 }
 
 TEST_CASE ("A missing source file offers Locate and Dismiss, without blocking", "[unit][ui][source]")

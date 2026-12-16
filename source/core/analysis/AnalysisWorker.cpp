@@ -281,7 +281,9 @@ void AnalysisWorker::runJob (const Job& job)
         buffer.gridOffsetSamples = job.ref.gridOffsetSamples;
     }
 
-    source::finishSource (buffer);
+    source::finishSource (buffer, [this, id] { return isCurrent (id) && !threadShouldExit(); });
+    if (!isCurrent (id) || threadShouldExit())
+        return;
     buffer.embedded = savedCopy != nullptr ? savedCopy : source::encodeEmbedded (buffer);
 
     const juce::ScopedLock sl (lock);

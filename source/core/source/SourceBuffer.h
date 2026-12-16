@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/analysis/KeyDetector.h"
+#include "core/analysis/AnalysisResult.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -38,7 +38,8 @@ struct SourceBuffer
     // captures both start on a bar.
     std::int64_t gridOffsetSamples = 0;
 
-    analysis::KeyEstimate key;
+    // Its key, note density, register, brightness, attacks and loudness.
+    analysis::AnalysisResult melody;
 
     // The loudest sample (all channels) in each of kPeakCount equal slices,
     // for the source strip's waveform.

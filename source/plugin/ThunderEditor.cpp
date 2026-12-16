@@ -782,9 +782,9 @@ void ThunderEditor::refreshSource()
     ui::KeyBadge::Shown shown;
     const auto autoDetect = thunderProcessor.getSessionState().keyAutoDetect;
     if (sourceStatus.phase == analysis::AnalysisWorker::SourcePhase::Ready && sourceStatus.buffer != nullptr &&
-        sourceStatus.buffer->key.valid)
+        sourceStatus.buffer->melody.key.valid)
     {
-        shown.estimate = sourceStatus.buffer->key;
+        shown.estimate = sourceStatus.buffer->melody.key;
         shown.from = sourceStatus.buffer->fromCapture ? juce::String ("the captured input") : sourceStatus.name;
         shown.listening = true;
     }

@@ -36,6 +36,7 @@ target_sources(ThunderTests PRIVATE
     unit/GrainModuleTests.cpp
     unit/IntervalFollowerTests.cpp
     unit/KeyDetectionTests.cpp
+    unit/MelodyAnalysisTests.cpp
     unit/ModuleSlotTests.cpp
     unit/MorphTests.cpp
     unit/PerformTests.cpp
@@ -69,6 +70,7 @@ target_sources(ThunderTests PRIVATE
     measure/EditorMeasure.cpp
     measure/EditorSnapshot.cpp
     measure/GrainMeasure.cpp
+    measure/MelodyMeasure.cpp
     measure/PitchConfigMeasure.cpp
     measure/PitchModesMeasure.cpp
     measure/PitchTrackerMeasure.cpp
