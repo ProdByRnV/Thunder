@@ -1,0 +1,224 @@
+{
+  "version": 1,
+
+  "defaults": {
+    "pitchOn": true,
+    "pitchMode": "Octave",
+    "pitchOctave": { "pick": { "+1": 4, "-1": { "base": 1.5, "register": 2 }, "+2": { "base": 0, "intensity": 0.8, "register": -1 } } },
+    "pitchMix": { "subtle": [60, 80], "strong": [85, 100] },
+
+    "grainOn": true,
+    "grainAmount": { "subtle": [20, 35], "strong": [55, 80] },
+    "grainSize": { "subtle": [80, 140], "strong": [90, 260] },
+    "grainDensity": { "subtle": [14, 24], "strong": [12, 32] },
+    "grainPosSpread": { "subtle": [15, 30], "strong": [35, 70] },
+    "grainPanSpread": { "subtle": [30, 50], "strong": [55, 90] },
+    "grainReverse": { "subtle": [0, 0], "strong": [0, 25] },
+
+    "staticOn": { "chance": [0.05, 0.35] },
+    "staticAmount": { "subtle": [10, 20], "strong": [25, 45] },
+    "staticRate": { "subtle": [0.1, 0.3], "strong": [0.2, 1.5] },
+
+    "spaceOn": true,
+    "spaceMode": { "pick": { "Cloud": 3, "Plate": 1.5, "Room": { "base": 1, "density": 1 } } },
+    "spaceMix": { "subtle": [18, 30], "strong": [40, 60] },
+    "spaceDecay": { "subtle": [35, 50], "strong": [55, 85] },
+    "spacePreDelay": { "subtle": [10, 25], "strong": [15, 60] },
+    "spaceDamping": { "subtle": [45, 60], "strong": [30, 65] },
+
+    "toneOn": true,
+    "hpFreq": { "subtle": [180, 260], "strong": [180, 340] },
+    "lpFreq": { "subtle": [9000, 13000], "strong": [6500, 15000] },
+
+    "widthOn": true,
+    "widthAmount": { "subtle": [100, 115], "strong": [125, 170] },
+    "autopanOn": { "chance": [0, 0.2] },
+    "autopanRate": { "pick": { "1 bar": 2, "1/2": 2, "1/4": 1 } },
+    "autopanDepth": { "subtle": [20, 35], "strong": [35, 65] },
+
+    "duckOn": { "chance": [0.1, 0.3] },
+    "duckAmount": { "subtle": [8, 15], "strong": [12, 28] },
+    "duckRelease": { "subtle": [120, 220], "strong": [100, 300] }
+  },
+
+  "follow": {
+    "grainSize": { "density": 0.12, "sharpness": -0.04 },
+    "grainDensity": { "density": -0.1 },
+    "grainPosSpread": { "density": -0.08 },
+    "spaceMix": { "density": -0.08 },
+    "spaceDecay": { "density": -0.12 },
+    "spacePreDelay": { "sharpness": 0.05 },
+    "hpFreq": { "register": 0.08 },
+    "lpFreq": { "brightness": -0.1 },
+    "duckAmount": { "density": 0.04 }
+  },
+
+  "characters": [
+    {
+      "name": "Haze",
+      "about": "Long, soft grains in a deep reverb.",
+      "weight": { "base": 2, "density": -0.7, "sharpness": 0.5 },
+      "core": ["grains", "space"],
+      "settings": {
+        "grainAmount": { "subtle": [35, 45], "strong": [60, 85] },
+        "grainSize": { "subtle": [150, 220], "strong": [180, 380] },
+        "grainDensity": { "subtle": [12, 18], "strong": [7, 16] },
+        "spaceMode": "Cloud",
+        "spaceMix": { "subtle": [28, 38], "strong": [50, 70] },
+        "spaceDecay": { "subtle": [50, 65], "strong": [70, 95] },
+        "lpFreq": { "subtle": [8000, 11000], "strong": [5000, 9000] }
+      }
+    },
+    {
+      "name": "Halo",
+      "about": "An octave up, glowing in a shimmer reverb.",
+      "weight": { "base": 2, "density": -0.6, "brightness": -0.8, "register": -0.6 },
+      "core": ["pitch", "space"],
+      "settings": {
+        "pitchOctave": { "pick": { "+1": 4, "+2": { "base": 0.3, "intensity": 1, "register": -1.5 } } },
+        "grainAmount": { "subtle": [20, 35], "strong": [40, 70] },
+        "spaceMode": "Shimmer",
+        "spaceMix": { "subtle": [25, 35], "strong": [45, 65] },
+        "spaceDecay": { "subtle": [50, 60], "strong": [65, 90] },
+        "hpFreq": { "subtle": [280, 360], "strong": [300, 550] },
+        "widthAmount": { "subtle": [110, 125], "strong": [135, 170] }
+      }
+    },
+    {
+      "name": "Harmony",
+      "about": "A harmony in your key that follows every note.",
+      "weight": { "base": 2.5, "singleLine": 1 },
+      "needs": { "singleLine": 0 },
+      "needsKey": true,
+      "core": ["pitch"],
+      "settings": {
+        "pitchMode": "Interval",
+        "pitchInterval": { "pick": { "3rd": 3, "5th": 2, "6th": 2, "4th": { "base": 0.5, "intensity": 0.7 } } },
+        "pitchDirection": { "pick": { "Up": { "base": 3, "register": -2 }, "Down": { "base": 1, "register": 2 } } },
+        "pitchMix": { "subtle": [75, 90], "strong": [100, 100] },
+        "grainOn": { "chance": [0.4, 0.8] },
+        "grainAmount": { "subtle": [15, 25], "strong": [25, 45] },
+        "staticOn": false,
+        "spaceMode": { "pick": { "Plate": 3, "Cloud": 2, "Room": 1 } },
+        "spaceMix": { "subtle": [15, 25], "strong": [30, 45] },
+        "spaceDecay": { "subtle": [30, 45], "strong": [40, 65] }
+      }
+    },
+    {
+      "name": "Undertow",
+      "about": "An octave below, warm and wide under the melody.",
+      "weight": { "base": 1.2, "register": 1.8 },
+      "needs": { "register": -0.35 },
+      "core": ["pitch", "tone"],
+      "settings": {
+        "pitchOctave": { "pick": { "-1": 4, "-2": { "base": -1.2, "intensity": 1, "register": 2 } } },
+        "grainAmount": { "subtle": [20, 35], "strong": [45, 65] },
+        "grainSize": { "subtle": [120, 200], "strong": [160, 300] },
+        "hpFreq": { "subtle": [100, 150], "strong": [90, 150] },
+        "lpFreq": { "subtle": [5000, 8000], "strong": [3000, 6500] },
+        "spaceMix": { "subtle": [20, 32], "strong": [40, 60] }
+      }
+    },
+    {
+      "name": "Dust",
+      "about": "A worn, narrow copy, as if from an old tape.",
+      "weight": { "base": 1.4, "brightness": 0.6 },
+      "core": ["tone"],
+      "settings": {
+        "pitchOctave": { "pick": { "-1": { "base": 2, "register": 1 }, "+1": { "base": 2, "register": -1 } } },
+        "pitchFine": { "subtle": [-6, 6], "strong": [-18, 18] },
+        "grainReverse": { "subtle": [0, 10], "strong": [10, 40] },
+        "staticOn": { "chance": [0.4, 0.8] },
+        "staticRate": { "subtle": [0.15, 0.3], "strong": [0.2, 0.5] },
+        "staticTgtPitch": true,
+        "staticTgtPosition": false,
+        "spaceMode": { "pick": { "Room": 3, "Plate": 1 } },
+        "spaceMix": { "subtle": [15, 25], "strong": [25, 40] },
+        "spaceDecay": { "subtle": [25, 40], "strong": [30, 50] },
+        "hpFreq": { "subtle": [240, 320], "strong": [280, 480] },
+        "lpFreq": { "subtle": [5000, 7000], "strong": [2500, 4500] },
+        "lpSlope": "24 dB/oct",
+        "widthAmount": { "subtle": [90, 105], "strong": [60, 95] },
+        "autopanOn": false
+      }
+    },
+    {
+      "name": "Pulse",
+      "about": "The layer moves in time, leaving room on the beat.",
+      "weight": { "base": 0.9, "intensity": 0.9, "density": -0.8, "sharpness": -0.5 },
+      "core": ["shape"],
+      "settings": {
+        "shapeOn": true,
+        "shapeType": { "pick": { "Pump": 4, "Gate": { "base": 0.5, "intensity": 1.5 }, "Swell": 1.5, "Ramp Up": 1 } },
+        "shapeRate": { "pick": { "1/4": 4, "1/8": { "base": 1, "intensity": 1.5, "density": -0.5 }, "1/2": 1.5, "1/16": { "base": -0.5, "intensity": 1.2 } } },
+        "shapeDepth": { "subtle": [30, 45], "strong": [60, 90] },
+        "shapeSmooth": { "subtle": [25, 45], "strong": [12, 35] },
+        "staticOn": false,
+        "spaceMode": { "pick": { "Plate": 2, "Room": 2, "Cloud": 1 } },
+        "spaceMix": { "subtle": [15, 25], "strong": [20, 40] },
+        "duckOn": false
+      }
+    },
+    {
+      "name": "Drift",
+      "about": "Slowly wandering grains that never sit still.",
+      "weight": { "base": 1.5, "sharpness": -0.5, "density": -0.3 },
+      "core": ["static", "grains"],
+      "settings": {
+        "grainAmount": { "subtle": [30, 45], "strong": [55, 75] },
+        "grainPosSpread": { "subtle": [30, 45], "strong": [50, 85] },
+        "staticOn": true,
+        "staticAmount": { "subtle": [15, 28], "strong": [35, 65] },
+        "staticRate": { "subtle": [0.1, 0.25], "strong": [0.2, 1.2] },
+        "staticCharacter": { "pick": { "Smooth": 4, "Stepped": { "base": 0, "intensity": 1.5 } } },
+        "autopanOn": { "chance": [0.4, 0.8] },
+        "autopanRate": { "pick": { "2 bars": 2, "1 bar": 3, "1/2": 1 } }
+      }
+    },
+    {
+      "name": "Rain",
+      "about": "Short, bright droplets scattered around the melody.",
+      "weight": { "base": 1, "intensity": 0.6, "density": -0.6, "register": -0.3 },
+      "core": ["grains"],
+      "settings": {
+        "pitchOctave": { "pick": { "+1": 3, "+2": { "base": 0.2, "intensity": 0.8, "register": -1 } } },
+        "grainAmount": { "subtle": [35, 50], "strong": [60, 85] },
+        "grainSize": { "subtle": [45, 70], "strong": [25, 60] },
+        "grainDensity": { "subtle": [18, 28], "strong": [25, 55] },
+        "grainPosSpread": { "subtle": [25, 40], "strong": [45, 80] },
+        "grainPanSpread": { "subtle": [50, 70], "strong": [80, 100] },
+        "grainPitchSpread": { "subtle": [0, 0], "strong": [0, 12], "needsKey": true },
+        "spaceMode": { "pick": { "Plate": 3, "Cloud": 1 } },
+        "hpFreq": { "subtle": [280, 380], "strong": [350, 650] }
+      }
+    },
+    {
+      "name": "Half Light",
+      "about": "The melody at half speed, stretched behind itself.",
+      "weight": { "base": 0.2, "intensity": 1, "density": 0.4 },
+      "core": ["time"],
+      "settings": {
+        "timeOn": true,
+        "halftimeSpeed": { "pick": { "1/2": 6, "1/4": { "base": -0.3, "intensity": 1.3 } } },
+        "halftimeSmooth": { "subtle": [40, 60], "strong": [25, 55] },
+        "pitchOctave": { "pick": { "+1": 2, "-1": { "base": 2, "register": 1 } } },
+        "grainAmount": { "subtle": [15, 30], "strong": [30, 55] },
+        "lpFreq": { "subtle": [7000, 10000], "strong": [5000, 9000] }
+      }
+    },
+    {
+      "name": "Backwash",
+      "about": "Reversed grains pulling back through each note.",
+      "weight": { "base": 0.4, "intensity": 1, "density": -0.5 },
+      "core": ["grains"],
+      "settings": {
+        "grainAmount": { "subtle": [35, 50], "strong": [60, 80] },
+        "grainSize": { "subtle": [160, 240], "strong": [200, 380] },
+        "grainDensity": { "subtle": [10, 16], "strong": [6, 14] },
+        "grainReverse": { "subtle": [40, 60], "strong": [75, 100] },
+        "spaceMix": { "subtle": [25, 35], "strong": [40, 60] },
+        "spaceDecay": { "subtle": [45, 60], "strong": [60, 85] }
+      }
+    }
+  ]
+}

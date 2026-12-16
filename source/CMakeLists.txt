@@ -15,6 +15,13 @@ juce_add_binary_data(ThunderPresetData
     SOURCES ${THUNDER_FACTORY_PRESETS})
 set_target_properties(ThunderPresetData PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "data")
 
+# The layer generator's rules, built into the plugin (PRD FR-GEN-002).
+juce_add_binary_data(ThunderRuleData
+    HEADER_NAME ThunderRuleData.h
+    NAMESPACE ThunderRuleData
+    SOURCES "${PROJECT_SOURCE_DIR}/assets/generation/rules.json")
+set_target_properties(ThunderRuleData PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "data")
+
 add_library(ThunderCore INTERFACE)
 
 target_include_directories(ThunderCore INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -79,6 +86,12 @@ target_sources(ThunderCore INTERFACE
     core/engine/OutputStage.h
     core/engine/ThunderEngine.cpp
     core/engine/ThunderEngine.h
+    core/generation/Features.cpp
+    core/generation/Features.h
+    core/generation/Generator.cpp
+    core/generation/Generator.h
+    core/generation/RuleSet.cpp
+    core/generation/RuleSet.h
     core/host/MusicalClock.cpp
     core/host/MusicalClock.h
     core/host/TransportState.cpp
@@ -131,7 +144,8 @@ target_link_libraries(ThunderCore INTERFACE
     juce::juce_dsp
     signalsmith-stretch
     thunder_cloudseed
-    ThunderPresetData)
+    ThunderPresetData
+    ThunderRuleData)
 
 target_compile_definitions(ThunderCore INTERFACE
     THUNDER_VERSION_STRING="${PROJECT_VERSION}"

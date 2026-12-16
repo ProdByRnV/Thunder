@@ -20,6 +20,7 @@ target_sources(ThunderTests PRIVATE
     support/JuceEnvironment.cpp
     support/Realtime.cpp
     support/Realtime.h
+    support/LayerRender.h
     support/TestSignals.h
     support/TestHost.h
     support/TestSettings.h
@@ -33,6 +34,7 @@ target_sources(ThunderTests PRIVATE
     unit/EditorTests.cpp
     unit/EngineTests.cpp
     unit/GainTests.cpp
+    unit/GeneratorTests.cpp
     unit/GrainModuleTests.cpp
     unit/IntervalFollowerTests.cpp
     unit/KeyDetectionTests.cpp
@@ -69,6 +71,7 @@ target_sources(ThunderTests PRIVATE
     measure/ChainMeasure.cpp
     measure/EditorMeasure.cpp
     measure/EditorSnapshot.cpp
+    measure/GeneratorMeasure.cpp
     measure/GrainMeasure.cpp
     measure/MelodyMeasure.cpp
     measure/PitchConfigMeasure.cpp
