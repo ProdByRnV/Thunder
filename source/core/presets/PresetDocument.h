@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/params/ParamDefs.h"
+#include "core/params/ShapeCurve.h"
 
 #include <juce_core/juce_core.h>
 
@@ -19,6 +20,7 @@
 //       <P id="grainAmount" v="62"/>
 //       <P id="spaceMode" v="Cloud"/>      (choices by name, values in real units)
 //     </Params>
+//     <ShapeCurve>…</ShapeCurve>            (a drawn shape: state/ShapeCurveState.h)
 //   </ThunderPreset>
 //
 // - The file is untrusted: the size is checked first, then the XML, the root,
@@ -74,12 +76,14 @@ struct Preset
 {
     Metadata meta;
     std::array<std::optional<float>, params::kNumParams> values{};
+    params::ShapeCurve shapeCurve; // Shape's drawn shape
 
     float valueOr (params::ParamId id) const noexcept;
 
     // Every parameter set to `current`: what a user save writes, so a later
     // change to a default can never change a saved sound.
-    static Preset complete (const Metadata& meta, const std::array<float, params::kNumParams>& current);
+    static Preset complete (const Metadata& meta, const std::array<float, params::kNumParams>& current,
+                            const params::ShapeCurve& shapeCurve = {});
 };
 
 enum class ReadResult
@@ -89,7 +93,7 @@ enum class ReadResult
     unreadable, // the file couldn't be opened
     notAPreset, // not XML, or not a Thunder preset
     badVersion, // no usable stateVersion
-    badValue    // a value that isn't a number (or a known yes/no)
+    badValue    // a value that isn't a number (or a known yes/no), or a damaged drawn shape
 };
 
 struct ReadReport

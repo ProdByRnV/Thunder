@@ -211,9 +211,15 @@ TEST_CASE ("A seed means the same layer on every computer", "[unit][generation]"
     const auto add = [&print] (std::uint64_t x) { print = (print ^ x) * 0x100000001b3ULL; };
     for (const auto intensity : {0.2f, 0.5f, 0.9f})
         for (std::uint32_t seed = 0; seed < 500; ++seed)
-            for (const auto value :
-                 generate (request (seed * 1999, intensity, melody (3.1f, 66, 1370.0f, 0.43f))).sound.values)
-                add (static_cast<std::uint64_t> (std::llround (static_cast<double> (value) * 1000.0) + 1000000000));
+        {
+            const auto sound = generate (request (seed * 1999, intensity, melody (3.1f, 66, 1370.0f, 0.43f))).sound;
+            for (const auto& def : params::kParamDefs)
+                if (def.versionHint <= params::kReleaseV1_0)
+                    add (static_cast<std::uint64_t> (
+                        std::llround (static_cast<double> (sound.get (def.param)) * 1000.0) + 1000000000));
+                else // later additions stay out of what a seed gives
+                    REQUIRE (juce::exactlyEqual (sound.get (def.param), def.def));
+        }
     CHECK (juce::String::toHexString (static_cast<juce::int64> (print)) == "42e4b7432d934fb7");
 }
 

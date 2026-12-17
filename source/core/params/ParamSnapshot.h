@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ParamDefs.h"
+#include "ShapeCurve.h"
 
 #include <algorithm>
 #include <array>
@@ -20,9 +21,13 @@ using ParamRefs = std::array<const std::atomic<float>*, kNumParams>;
 // The audio thread reads the atomics exactly once per block (readFrom), so all
 // modules in that block see one consistent set of values; modules then smooth
 // towards them themselves (ARCHITECTURE §5.5). No locks, no allocation.
+//
+// The drawn shape goes with them: it is part of the sound, though not a host
+// parameter, so whoever calls readFrom() sets it too.
 struct ParamSnapshot
 {
     std::array<float, kNumParams> values{};
+    ShapeCurve shapeCurve;
 
     // A snapshot holding every parameter's default.
     static constexpr ParamSnapshot defaults() noexcept

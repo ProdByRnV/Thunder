@@ -16,6 +16,7 @@
 //     <PARAMETERS> ... host parameters (APVTS) ... </PARAMETERS>
 //     <Session presetName="" presetModified="0" captureBars="4" captureSource="layer" …>
 //       <Source path="…" … />   (when the session has a source)
+//       <ShapeCurve>…</ShapeCurve>   (when a shape was drawn)
 //     </Session>
 //   </ThunderState>
 //
@@ -37,12 +38,13 @@ std::span<const Migration> stateMigrations() noexcept;
 
 // [MSG/NRT] Builds the state tree for saving. `source` (the session's Source,
 // source::SourceRef), `morphSoundB` (Morph's sound B, perform::SoundB),
-// `captureTray` (capture::CaptureTray) and `generation` (layer generation,
-// generation::Workbench) go inside Session when valid.
+// `captureTray` (capture::CaptureTray), `generation` (layer generation,
+// generation::Workbench) and `shapeCurve` (shapeCurveToTree) go inside Session
+// when valid.
 juce::ValueTree createState (const juce::ValueTree& parameters, const SessionState& session,
                              const juce::String& pluginVersion, const juce::ValueTree& source = {},
                              const juce::ValueTree& morphSoundB = {}, const juce::ValueTree& captureTray = {},
-                             const juce::ValueTree& generation = {});
+                             const juce::ValueTree& generation = {}, const juce::ValueTree& shapeCurve = {});
 
 struct LoadedState
 {
@@ -52,6 +54,7 @@ struct LoadedState
     juce::ValueTree morphSoundB; // Morph's sound B (MorphB); invalid if there is none
     juce::ValueTree captureTray; // the capture tray (CaptureTray); invalid if empty
     juce::ValueTree generation;  // layer generation (Generation); invalid if it was never used
+    juce::ValueTree shapeCurve;  // the drawn shape (ShapeCurve); invalid if it is the default
     int savedVersion = 0;
     bool fromNewerVersion = false; // saved by a newer Thunder: known data loaded, the rest ignored
 };

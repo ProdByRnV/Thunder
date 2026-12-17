@@ -21,6 +21,59 @@ double fraction (double x) noexcept
 }
 } // namespace
 
+// ---- DrawnShape
+// ------------------------------------------------------------------------------------------------------
+
+void DrawnShape::set (const params::ShapeCurve& newCurve) noexcept
+{
+    jassert (newCurve.isValid());
+    curve = newCurve;
+
+    areas[0] = 0.0;
+    for (std::size_t i = 0; i + 1 < static_cast<std::size_t> (curve.count); ++i)
+    {
+        const auto& a = curve.points[i];
+        const auto& b = curve.points[i + 1];
+        const auto width = static_cast<double> (b.at) - static_cast<double> (a.at);
+        const auto rise = static_cast<double> (b.level) - static_cast<double> (a.level);
+        areas[i + 1] = areas[i] + width * (static_cast<double> (a.level) +
+                                           rise * params::ShapeCurve::bentArea (static_cast<double> (a.bend), 1.0));
+    }
+}
+
+double DrawnShape::integralAt (double x) const noexcept
+{
+    const auto whole = std::floor (x);
+    const auto p = x - whole;
+
+    // The line `p` is on.
+    auto i = static_cast<std::size_t> (curve.count) - 2;
+    while (i > 0 && static_cast<double> (curve.points[i].at) > p)
+        --i;
+
+    const auto& a = curve.points[i];
+    const auto& b = curve.points[i + 1];
+    const auto width = static_cast<double> (b.at) - static_cast<double> (a.at);
+    auto area = areas[i];
+    if (width > 0.0)
+    {
+        const auto t = std::min ((p - static_cast<double> (a.at)) / width, 1.0);
+        const auto rise = static_cast<double> (b.level) - static_cast<double> (a.level);
+        area += width * (static_cast<double> (a.level) * t +
+                         rise * params::ShapeCurve::bentArea (static_cast<double> (a.bend), t));
+    }
+    return whole * areas[static_cast<std::size_t> (curve.count) - 1] + area;
+}
+
+float DrawnShape::smoothedAt (double phase, double width) const noexcept
+{
+    const auto w = std::max (width, 1.0e-6);
+    return static_cast<float> ((integralAt (phase + 0.5 * w) - integralAt (phase - 0.5 * w)) / w);
+}
+
+// ---- ShapeModule
+// -----------------------------------------------------------------------------------------------------
+
 float ShapeModule::shapeAt (ShapeType shape, double phase) noexcept
 {
     const auto p = fraction (phase);
@@ -106,6 +159,9 @@ void ShapeModule::process (juce::dsp::AudioBlock<float>& block, const ProcessCon
 
     const auto& p = context.params;
     const auto shape = p.getChoice<ShapeType> (ParamId::shapeType);
+    const auto isDrawn = p.isOn (ParamId::shapeCustom);
+    if (isDrawn && !(p.shapeCurve == drawn.getCurve()))
+        drawn.set (p.shapeCurve);
     const auto rate = params::shapeRateToSynced (static_cast<std::size_t> (p.getInt (ParamId::shapeRate)));
     const auto length = params::rateLength (rate);
     const auto depthTarget = std::clamp (p.get (ParamId::shapeDepth) / 100.0f, 0.0f, 1.0f);
@@ -150,7 +206,7 @@ void ShapeModule::process (juce::dsp::AudioBlock<float>& block, const ProcessCon
         }
 
         const auto width = std::max (minWidth, static_cast<double> (smoothing.next()) * kMaxSmoothShare);
-        const auto level = smoothedAt (shape, phase, width);
+        const auto level = isDrawn ? drawn.smoothedAt (phase, width) : smoothedAt (shape, phase, width);
         const auto target = 1.0f - depth.next() * (1.0f - level);
 
         if (firstChunk)

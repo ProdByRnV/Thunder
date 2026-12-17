@@ -25,6 +25,7 @@ struct SoundB
 {
     juce::String name;
     std::array<float, params::kNumParams> values{};
+    params::ShapeCurve shapeCurve;
 
     // Every value at its default (the starting point for a B from a preset).
     static SoundB defaults (const juce::String& name);

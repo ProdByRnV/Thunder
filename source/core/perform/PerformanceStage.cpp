@@ -51,6 +51,10 @@ void applyMorph (const params::ParamSnapshot& a, const MorphSound& b, float t, p
         const auto i = params::toIndex (def.param);
         out.values[i] = morphValue (def, a.values[i], b.values[i], t);
     }
+
+    // The drawn shape changes where the switches and choices do.
+    if (t >= 0.5f)
+        out.shapeCurve = b.shapeCurve;
 }
 
 void PerformanceStage::prepare (double newSampleRate) noexcept
@@ -216,8 +220,7 @@ const params::ParamSnapshot& PerformanceStage::process (const params::ParamSnaps
 
         const auto barStart = barStartAt (ppq);
         const auto bar = static_cast<std::int64_t> (std::llround (barStart / anchorBarLength));
-        const auto variationGlide =
-            static_cast<float> ((ppq - barStart) * secondsPerQuarter / kVariationGlideSeconds);
+        const auto variationGlide = static_cast<float> ((ppq - barStart) * secondsPerQuarter / kVariationGlideSeconds);
         applyVariation (performed, morphed.get (ParamId::variationAmount), bar, variationGlide);
     }
 

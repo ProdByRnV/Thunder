@@ -14,6 +14,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cmath>
 #include <memory>
 #include <vector>
@@ -315,6 +316,9 @@ TEST_CASE ("Time, Static and Shape do not allocate or block, playing, looping an
     snapshot.set (ParamId::staticTgtPitch, 1.0f);
     snapshot.set (ParamId::staticTgtLevel, 1.0f);
     snapshot.set (ParamId::shapeOn, 1.0f);
+    const std::array<params::ShapeCurve, 3> drawings{params::ShapeCurve{},
+                                                     params::ShapeCurve::from (params::ShapeType::Chop),
+                                                     params::ShapeCurve::from (params::ShapeType::Swell)};
 
     TransportState transport;
     transport.isPlaying = true;
@@ -338,6 +342,8 @@ TEST_CASE ("Time, Static and Shape do not allocate or block, playing, looping an
                 snapshot.set (ParamId::staticRateSynced, static_cast<float> (block % 15));
                 snapshot.set (ParamId::staticRate, 0.05f + static_cast<float> (block % 20));
                 snapshot.set (ParamId::shapeType, static_cast<float> ((block / 19) % 6));
+                snapshot.set (ParamId::shapeCustom, (block / 7) % 2 == 0 ? 1.0f : 0.0f);
+                snapshot.shapeCurve = drawings[(block / 3) % drawings.size()];
                 snapshot.set (ParamId::shapeRate, static_cast<float> (block % 14));
                 snapshot.set (ParamId::shapeSmooth, static_cast<float> (block % 101));
                 for (const auto id : {ParamId::timeOn, ParamId::staticOn, ParamId::shapeOn})

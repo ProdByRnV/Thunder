@@ -370,7 +370,7 @@ TEST_CASE ("Shape's picker shows each curve and chooses the shape", "[unit][ui][
     f.editor->selectModule (7);
     auto* picker = find<ui::SegmentedControl> (*f.editor, "Shape");
     REQUIRE (picker != nullptr);
-    CHECK (picker->getNumSegments() == 6);
+    CHECK (picker->getNumSegments() == 7);    // and Custom (ShapeDrawingTests.cpp)
     CHECK (picker->getSelectedOption() == 0); // Pump
     CHECK (picker->getSegment (2).getTitle() == "Gate");
     CHECK (picker->getSegment (2).getTooltip().startsWith ("Gate - "));

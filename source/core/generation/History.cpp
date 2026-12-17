@@ -1,5 +1,6 @@
 #include "History.h"
 
+#include "core/state/ShapeCurveState.h"
 #include "core/state/StateIds.h"
 
 #include <algorithm>
@@ -35,7 +36,8 @@ std::size_t audioBytes (const LayerSet& set) noexcept
     return bytes;
 }
 
-// The values of the parameters that `wanted` picks, one property each.
+// The values of the parameters that `wanted` picks, one property each. With
+// Shape's goes the drawn shape.
 template<typename Wanted>
 juce::ValueTree writeValues (const juce::Identifier& type, const params::ParamSnapshot& values, Wanted&& wanted)
 {
@@ -43,6 +45,9 @@ juce::ValueTree writeValues (const juce::Identifier& type, const params::ParamSn
     for (const auto& def : params::kParamDefs)
         if (wanted (def))
             tree.setProperty (juce::Identifier (toString (def.id)), values.get (def.param), nullptr);
+    if (wanted (params::paramDef (params::ParamId::shapeCustom)))
+        if (const auto curve = state::shapeCurveToTree (values.shapeCurve); curve.isValid())
+            tree.appendChild (curve, nullptr);
     return tree;
 }
 
@@ -55,6 +60,8 @@ params::ParamSnapshot readValues (const juce::ValueTree& tree)
         if (const auto* value = tree.getPropertyPointer (juce::Identifier (toString (def.id))))
             if (const auto v = static_cast<float> (*value); std::isfinite (v))
                 values.values[params::toIndex (def.param)] = std::clamp (v, def.min, def.max);
+    values.shapeCurve =
+        state::shapeCurveFromTree (tree.getChildWithName (ids::shapeCurve)).value_or (params::ShapeCurve{});
     return values;
 }
 
@@ -146,6 +153,11 @@ double LayerSet::sampleRate() const noexcept
 
 bool LayerSet::fits (const params::ParamSnapshot& now) const noexcept
 {
+    // The drawn shape counts where it plays.
+    if (settings.locks.isLocked (params::Group::Shape) && current.isOn (params::ParamId::shapeCustom) &&
+        !(now.shapeCurve == current.shapeCurve))
+        return false;
+
     return std::all_of (params::kParamDefs.begin(), params::kParamDefs.end(),
                         [&] (const params::ParamDef& def)
                         {

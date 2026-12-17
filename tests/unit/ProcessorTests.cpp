@@ -53,7 +53,18 @@ TEST_CASE ("The processor exposes every parameter from the table", "[unit][plugi
     ThunderProcessor processor;
 
     CHECK (static_cast<std::size_t> (processor.getParameters().size()) == params::kNumParams);
-    CHECK (processor.getParameterTree().getSubgroups (false).size() == static_cast<int> (params::kGroupDefs.size()));
+
+    // Hosts list them in the table's order: a group for each module, then the
+    // groups with what v2.0 added.
+    CHECK (processor.getParameterTree().getSubgroups (false).size() ==
+           static_cast<int> (params::kGroupDefs.size()) + 1);
+    for (std::size_t i = 0; i < params::kNumParams; ++i)
+    {
+        const auto* p =
+            dynamic_cast<juce::AudioProcessorParameterWithID*> (processor.getParameters()[static_cast<int> (i)]);
+        REQUIRE (p != nullptr);
+        CHECK (p->paramID.toStdString() == params::kParamDefs[i].id);
+    }
 
     for (const auto& def : params::kParamDefs)
     {
@@ -144,7 +155,7 @@ TEST_CASE ("A project saved before v1.0 opens with its sound and settings", "[un
 
     // Everything new is at its default, with the new modules off.
     for (const auto& def : params::kParamDefs)
-        if (def.versionHint == params::kReleaseV1_0 && def.param != ParamId::grainScaleLock)
+        if (def.versionHint >= params::kReleaseV1_0 && def.param != ParamId::grainScaleLock)
         {
             INFO (std::string (def.id));
             CHECK_THAT (valueOf (processor, def.param), WithinAbs (def.def, 1e-3 * (def.max - def.min)));

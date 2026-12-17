@@ -17,8 +17,10 @@
 //
 // Rules (PRD §9, ARCHITECTURE §10):
 // - Parameter IDs are permanent: never rename or remove one.
-// - New parameters are appended to their group with versionHint set to the
+// - New parameters go at the end of the table, with versionHint set to the
 //   release that ships them; their default must reproduce the old sound.
+//   Nothing already there ever moves: some hosts know a parameter by its
+//   place, and a layer's seed draws each value by it (generation::generate).
 // - Choice lists only ever grow at the end (see Enums.h).
 
 namespace thunder::params
@@ -100,6 +102,7 @@ constexpr int versionHint (int major, int minor) noexcept
 
 inline constexpr int kReleaseV0_5 = versionHint (0, 5);
 inline constexpr int kReleaseV1_0 = versionHint (1, 0);
+inline constexpr int kReleaseV2_0 = versionHint (2, 0);
 
 // Index of every parameter. The order matches kParamDefs (checked at compile
 // time below) and is the order hosts list the parameters in.
@@ -192,9 +195,11 @@ enum class ParamId : int
     riserBars,
     riserGo,
     variationAmount,
+    // ---- v2.0: after everything in v1.0 ----
+    shapeCustom, // Shape (§9.10)
 };
 
-inline constexpr std::size_t kNumParams = static_cast<std::size_t> (ParamId::variationAmount) + 1;
+inline constexpr std::size_t kNumParams = static_cast<std::size_t> (ParamId::shapeCustom) + 1;
 
 constexpr std::size_t toIndex (ParamId id) noexcept
 {
@@ -281,6 +286,13 @@ constexpr ParamDef choiceParamAt (ParamId p, std::string_view id, std::string_vi
 constexpr ParamDef v1_0 (ParamDef d) noexcept
 {
     d.versionHint = kReleaseV1_0;
+    return d;
+}
+
+// ... and one that first ships in v2.0.
+constexpr ParamDef v2_0 (ParamDef d) noexcept
+{
+    d.versionHint = kReleaseV2_0;
     return d;
 }
 } // namespace detail
@@ -387,6 +399,11 @@ inline constexpr std::array<ParamDef, kNumParams> kParamDefs {{
     detail::v1_0 (detail::choiceParam (ParamId::riserBars,       "riserBars",       "Riser Length",   Group::Perform, kRiserBarsNames, RiserBars::Bars4)),
     detail::v1_0 (detail::boolParam   (ParamId::riserGo,         "riserGo",         "Riser Go",       Group::Perform, false)),
     detail::v1_0 (detail::floatParam  (ParamId::variationAmount, "variationAmount", "Variation",      Group::Perform, 0.0f, 100.0f, 0.0f, Unit::Percent)),
+
+    // ==== v2.0: after everything in v1.0, in group order again =======================================================
+
+    // ---- Shape (§9.10) ---------------------------------------------------------------------------------------------
+    detail::v2_0 (detail::boolParam   (ParamId::shapeCustom, "shapeCustom", "Shape Custom", Group::Shape, false)),
 }};
 // clang-format on
 
@@ -427,8 +444,14 @@ consteval bool tableIsConsistent()
             return false;
         if (d.taper == Taper::Log && !(d.min > 0.0f))
             return false;
-        if (i > 0 && kParamDefs[i - 1].group > d.group)
-            return false; // groups must be contiguous and in Group order
+        // v1.0's parameters first, then v2.0's; in each, groups are contiguous
+        // and in Group order.
+        const auto isLater = d.versionHint > kReleaseV1_0;
+        const auto wasLater = i > 0 && kParamDefs[i - 1].versionHint > kReleaseV1_0;
+        if (wasLater && !isLater)
+            return false;
+        if (i > 0 && isLater == wasLater && kParamDefs[i - 1].group > d.group)
+            return false;
 
         for (std::size_t j = 0; j < i; ++j)
             if (kParamDefs[j].id == d.id)

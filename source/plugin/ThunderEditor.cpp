@@ -196,7 +196,12 @@ ThunderEditor::ThunderEditor (ThunderProcessor& p)
     tonePanel = tone.get();
     modules.push_back (std::move (tone));
     modules.push_back (std::make_unique<ui::WidthPanel> (apvts, visuals));
-    modules.push_back (std::make_unique<ui::ShapePanel> (apvts, visuals));
+    modules.push_back (std::make_unique<ui::ShapePanel> (
+        apvts, visuals,
+        ui::ShapeCurveAccess{[this] { return thunderProcessor.getShapeCurve(); },
+                             [this] (const params::ShapeCurve& c) { thunderProcessor.setShapeCurve (c); },
+                             [this] { return thunderProcessor.getShapeCurveVersion(); },
+                             [this] { thunderProcessor.shapeCurveDrawn(); }}));
     modules.push_back (std::make_unique<ui::DuckPanel> (apvts, visuals));
 
     // Children in reading order, which is also the keyboard order (UI.md §14).
@@ -535,6 +540,7 @@ void ThunderEditor::setSoundBFromCurrent()
     for (const auto& def : params::kParamDefs)
         if (const auto* raw = apvts.getRawParameterValue (ui::paramIdString (def.param)))
             b.values[params::toIndex (def.param)] = raw->load();
+    b.shapeCurve = thunderProcessor.getShapeCurve();
 
     // Named after the preset it came from.
     const auto current = thunderProcessor.getPresetManager().getCurrent();
@@ -555,6 +561,7 @@ void ThunderEditor::setSoundBFromPreset (const presets::Entry& entry)
     auto b = perform::SoundB::defaults (preset->meta.name);
     for (const auto& def : params::kParamDefs)
         b.values[params::toIndex (def.param)] = preset->valueOr (def.param);
+    b.shapeCurve = preset->shapeCurve;
     thunderProcessor.setSoundB (b);
     updateMorph();
 }

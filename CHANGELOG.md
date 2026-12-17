@@ -13,6 +13,11 @@ Each release's notes on GitHub are taken from its section below.
   - The same melody, **seed**, Intensity and locks always give the same layers, so you can copy a seed and come back to it.
   - **Undo** and **Redo** go back through the layers you made and applied. All of it is saved with your project.
 - **Duck** has a second mode, **Spectral**: it turns the layer down only at the frequencies where your melody is strongest, so the rest of the layer stays audible. A display shows where. Envelope, which turns the whole layer down, works as before.
+- **Shape** can play a shape you draw. Choose **Custom**, the last tile, and draw one cycle right in the panel:
+  - Click to add a point and drag it, double-click to remove it. Points snap to sixteenths of the cycle; hold Shift to place them freely. Drag the ring on a line to bend it.
+  - Right-click to start from one of the built-in shapes, or to undo.
+  - You hear the shape while you draw it. It is saved with your project and your presets, and Morph, Generate's locks and its Undo take it along.
+  - The panel shows the shape larger than before, next to the controls.
 - The **source strip** now describes the melody under its name: its lowest and highest note, how many notes start each second, whether its tone is dark, warm or bright and its attacks soft, firm or sharp, and its loudness in LUFS. Hover over the strip to read it in full.
 
 ## 1.0.0

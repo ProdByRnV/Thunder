@@ -20,6 +20,7 @@ MorphSound SoundB::toMorphSound() const noexcept
     MorphSound sound;
     sound.present = true;
     sound.values = values;
+    sound.shapeCurve = shapeCurve;
     return sound;
 }
 
@@ -30,6 +31,7 @@ juce::ValueTree SoundB::toValueTree (const juce::String& thunderVersion) const
     for (const auto& def : params::kParamDefs)
         if (isMorphed (def.param))
             preset.values[params::toIndex (def.param)] = values[params::toIndex (def.param)];
+    preset.shapeCurve = shapeCurve;
 
     juce::ValueTree tree{state::ids::morphSoundB};
     if (const auto xml = juce::parseXML (presets::write (preset, thunderVersion)))
@@ -53,12 +55,13 @@ std::optional<SoundB> SoundB::fromValueTree (const juce::ValueTree& tree)
     auto b = defaults (preset.meta.name);
     for (const auto& def : params::kParamDefs)
         b.values[params::toIndex (def.param)] = preset.valueOr (def.param);
+    b.shapeCurve = preset.shapeCurve;
     return b;
 }
 
 bool SoundB::operator== (const SoundB& other) const noexcept
 {
-    if (name != other.name)
+    if (name != other.name || !(shapeCurve == other.shapeCurve))
         return false;
 
     for (const auto& def : params::kParamDefs)

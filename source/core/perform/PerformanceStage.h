@@ -34,6 +34,7 @@ struct MorphSound
 {
     bool present = false;
     std::array<float, params::kNumParams> values{};
+    params::ShapeCurve shapeCurve;
 };
 
 // Whether Morph moves a parameter. Key, Scale and Output Mode describe the
@@ -147,8 +148,8 @@ private:
 
     float clapGlide = 0.0f; // 0–1 towards the strike
     float scatterGlide = 0.0f;
-    std::int64_t stepKey = -1;       // the sample the cached step starts at
-    std::int64_t dropSample = -1;    // where the current rise's drop starts, when known
+    std::int64_t stepKey = -1;    // the sample the cached step starts at
+    std::int64_t dropSample = -1; // where the current rise's drop starts, when known
     double samplesPerQuarter = 24000.0;
 
     // Where the stage counts the song position from (see process()).

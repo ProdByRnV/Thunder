@@ -71,17 +71,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
-    for (const auto& group : kGroupDefs)
-    {
-        auto parameterGroup = std::make_unique<juce::AudioProcessorParameterGroup> (toJuceString (group.id),
-                                                                                    toJuceString (group.name), "|");
+    // Hosts list parameters in this order, and some remember them by their
+    // place in it: what v2.0 adds comes in groups of its own after all of
+    // v1.0's.
+    for (const auto later : {false, true})
+        for (const auto& group : kGroupDefs)
+        {
+            auto parameterGroup = std::make_unique<juce::AudioProcessorParameterGroup> (
+                toJuceString (group.id) + (later ? "2" : ""), toJuceString (group.name), "|");
 
-        for (const auto& def : kParamDefs)
-            if (def.group == group.group)
-                parameterGroup->addChild (createParameter (def));
+            for (const auto& def : kParamDefs)
+                if (def.group == group.group && (def.versionHint > kReleaseV1_0) == later)
+                    parameterGroup->addChild (createParameter (def));
 
-        layout.add (std::move (parameterGroup));
-    }
+            if (!later || !parameterGroup->getParameters (false).isEmpty())
+                layout.add (std::move (parameterGroup));
+        }
 
     return layout;
 }

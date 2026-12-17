@@ -280,6 +280,7 @@ void PresetManager::apply (const presets::Preset& preset)
 
         setParameterThroughHost (apvts, def, preset.valueOr (def.param));
     }
+    session.setShapeCurve (preset.shapeCurve);
 }
 
 void PresetManager::becomeLoaded (const presets::Metadata& meta, const juce::String& key)
@@ -289,6 +290,7 @@ void PresetManager::becomeLoaded (const presets::Metadata& meta, const juce::Str
     {
         const juce::ScopedLock sl (snapshotLock);
         snapshot = currentValues();
+        curveSnapshot = session.getShapeCurve();
         snapshotValid = true;
     }
 
@@ -393,6 +395,7 @@ PresetManager::RevertPoint PresetManager::makeRevertPoint() const
 {
     RevertPoint point;
     point.values = currentValues();
+    point.shapeCurve = session.getShapeCurve();
     const auto s = session.get();
     point.presetName = s.presetName;
     point.presetKey = s.presetKey;
@@ -406,11 +409,13 @@ void PresetManager::revertTo (const RevertPoint& point)
     for (const auto& def : params::kParamDefs)
         if (presets::isPresetParameter (def.param))
             setParameterThroughHost (apvts, def, point.values[params::toIndex (def.param)]);
+    session.setShapeCurve (point.shapeCurve);
 
     loadedMeta = point.meta;
     {
         const juce::ScopedLock sl (snapshotLock);
         snapshot = currentValues();
+        curveSnapshot = session.getShapeCurve();
         snapshotValid = !point.modified;
     }
 
@@ -448,8 +453,8 @@ presets::SaveResult PresetManager::saveAs (const presets::Metadata& meta, const 
     if (!file)
         return presets::SaveResult::invalidName;
 
-    const auto result =
-        presets::writePresetFile (*file, presets::Preset::complete (clean, currentValues()), THUNDER_VERSION_STRING);
+    const auto result = presets::writePresetFile (
+        *file, presets::Preset::complete (clean, currentValues(), session.getShapeCurve()), THUNDER_VERSION_STRING);
     if (result != presets::SaveResult::ok)
         return result;
 
@@ -479,8 +484,8 @@ presets::SaveResult PresetManager::save()
     if (meta.name.isEmpty())
         meta.name = current.name;
 
-    const auto result =
-        presets::writePresetFile (file, presets::Preset::complete (meta, currentValues()), THUNDER_VERSION_STRING);
+    const auto result = presets::writePresetFile (
+        file, presets::Preset::complete (meta, currentValues(), session.getShapeCurve()), THUNDER_VERSION_STRING);
     if (result == presets::SaveResult::ok)
     {
         becomeLoaded (meta, current.key);
@@ -553,7 +558,8 @@ presets::SaveResult PresetManager::exportTo (const juce::File& file)
 
     const auto target =
         file.hasFileExtension (presets::kFileExtension) ? file : file.withFileExtension (presets::kFileExtension);
-    return presets::writePresetFile (target, presets::Preset::complete (meta, currentValues()), THUNDER_VERSION_STRING);
+    return presets::writePresetFile (target, presets::Preset::complete (meta, currentValues(), session.getShapeCurve()),
+                                     THUNDER_VERSION_STRING);
 }
 
 bool PresetManager::openFolder()
@@ -646,7 +652,7 @@ bool PresetManager::isModified() const
     const auto now = currentValues();
     const juce::ScopedLock sl (snapshotLock);
 
-    if (!snapshotValid)
+    if (!snapshotValid || !(session.getShapeCurve() == curveSnapshot))
         return true;
 
     for (const auto& def : params::kParamDefs)
@@ -667,6 +673,7 @@ void PresetManager::rememberLoadedSound (const state::SessionState& restored)
 {
     const juce::ScopedLock sl (snapshotLock);
     snapshot = currentValues();
+    curveSnapshot = session.getShapeCurve();
     snapshotValid = !restored.presetModified;
 
     // The preset's other details (author, category, description), so a later

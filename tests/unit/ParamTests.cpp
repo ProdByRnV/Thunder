@@ -40,9 +40,15 @@ bool parsesTo (ParamId id, const juce::String& typed, float expected)
 
 TEST_CASE ("The parameter table holds every parameter, each with its release", "[unit][params]")
 {
-    // v0.5's 39 and v1.0's 36 (PRD §9.3–§9.11, §9.14). `timeReverse` stays reserved
-    // and `quality`/`keyAutoDetect` aren't host parameters (DEC-050).
-    CHECK (kNumParams == 75u);
+    // v0.5's 39, v1.0's 36 and v2.0's (PRD §9.3–§9.11, §9.14). `timeReverse` stays
+    // reserved and `quality`/`keyAutoDetect` aren't host parameters (DEC-050).
+    const std::array<std::string_view, 1> v2_0{"shapeCustom"};
+    CHECK (kNumParams == 75u + v2_0.size());
+
+    // v1.0's keep their places: what comes later goes behind them.
+    CHECK (toIndex (ParamId::variationAmount) == 74u);
+    for (std::size_t i = 0; i < v2_0.size(); ++i)
+        CHECK (kParamDefs[75 + i].id == v2_0[i]);
 
     const std::array<std::string_view, 36> v1_0{
         "timeOn",           "halftimeSpeed",   "halftimeSmooth",    "grainScaleLock", "grainSync",
@@ -64,7 +70,8 @@ TEST_CASE ("The parameter table holds every parameter, each with its release", "
 
         CHECK (findParam (def.id) == def.param);
         const auto isV1_0 = std::find (v1_0.begin(), v1_0.end(), def.id) != v1_0.end();
-        CHECK (def.versionHint == (isV1_0 ? kReleaseV1_0 : kReleaseV0_5));
+        const auto isV2_0 = std::find (v2_0.begin(), v2_0.end(), def.id) != v2_0.end();
+        CHECK (def.versionHint == (isV2_0 ? kReleaseV2_0 : isV1_0 ? kReleaseV1_0 : kReleaseV0_5));
         CHECK (def.automatable);
 
         if (def.kind == Kind::Choice)
@@ -103,7 +110,7 @@ TEST_CASE ("Parameter defaults follow the PRD", "[unit][params]")
 
     // v1.0's modules arrive switched off, so older sounds don't change.
     for (const auto id : {ParamId::timeOn, ParamId::staticOn, ParamId::autopanOn, ParamId::shapeOn, ParamId::duckOn,
-                          ParamId::grainSync, ParamId::grainFreeze})
+                          ParamId::grainSync, ParamId::grainFreeze, ParamId::shapeCustom})
         CHECK_FALSE (defaults.isOn (id));
     CHECK (defaults.isOn (ParamId::grainScaleLock));
     CHECK (defaults.getChoice<HalftimeSpeed> (ParamId::halftimeSpeed) == HalftimeSpeed::Half);

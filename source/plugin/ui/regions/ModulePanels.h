@@ -5,6 +5,7 @@
 #include "plugin/ui/components/Controls.h"
 #include "plugin/ui/components/Meters.h"
 #include "plugin/ui/components/ModuleDisplays.h"
+#include "plugin/ui/components/ShapeDrawView.h"
 #include "plugin/ui/components/ThunderKnob.h"
 #include "plugin/ui/visualiser/SpectrumView.h"
 
@@ -53,6 +54,9 @@ public:
 
 protected:
     virtual void layoutBody (juce::Rectangle<int> area) = 0;
+
+    // What ↺ also puts back, besides the parameters.
+    virtual void resetMore() {}
 
     // The header between the title and the reset button, for controls that
     // belong in it (Grains' extras). Nothing by default.
@@ -233,26 +237,49 @@ private:
     juce::Label correlationCaption;
 };
 
-// UI.md §11.8: the shape picker (a thumbnail of each curve), Rate, Depth and
-// Smooth.
+// Where the drawn shape is kept (the processor).
+struct ShapeCurveAccess
+{
+    std::function<params::ShapeCurve()> get;
+    std::function<void (const params::ShapeCurve&)> set;
+    std::function<int()> getVersion; // goes up with every change
+    std::function<void()> onDrawn;   // after each drag or command in the drawing
+};
+
+// UI.md §11.8: the shape picker (a thumbnail of each curve, the drawn one
+// last), Rate, Depth and Smooth, and beside them the shape over one cycle:
+// with Custom chosen, to draw on.
 class ShapePanel final : public ModulePanel
 {
 public:
-    ShapePanel (juce::AudioProcessorValueTreeState& apvts, const VisualModel& visuals);
+    ShapePanel (juce::AudioProcessorValueTreeState& apvts, const VisualModel& visuals, ShapeCurveAccess curve);
 
     void refresh (const VisualModel::Changes& changes) override;
     ShapeView& getDisplay() noexcept { return display; }
+    ShapeDrawView& getDrawing() noexcept { return drawing; }
 
 private:
-    void layoutBody (juce::Rectangle<int> area) override;
+    static constexpr int kCustom = static_cast<int> (params::kShapeTypeNames.size()); // the last tile
 
-    SegmentedControl& shape;
+    void layoutBody (juce::Rectangle<int> area) override;
+    void resetMore() override;
+    void choose (int tile);
+    void showChoice();
+    void repaintDisplays();
+    void collectCurve(); // when it changed
+    void paintTile (juce::Graphics& g, int tile, juce::Rectangle<float> area, juce::Colour ink) const;
+
+    SegmentedControl picker;
     ParamDropdown& rate;
     juce::Label rateCaption;
     ThunderKnob& depth;
     ThunderKnob& smooth;
     ShapeView display;
-    ParameterWatcher typeWatcher, depthWatcher, smoothWatcher;
+    ShapeDrawView drawing;
+    juce::Label drawingHint;
+    ShapeCurveAccess access;
+    int shownVersion = -1;
+    ParameterWatcher typeWatcher, customWatcher, depthWatcher, smoothWatcher;
     float shownPhase = -1.0f, shownGain = -1.0f;
     const VisualModel& visualModel;
 };

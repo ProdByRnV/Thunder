@@ -1,5 +1,6 @@
 #include "PresetDocument.h"
 
+#include "core/state/ShapeCurveState.h"
 #include "core/state/StateIds.h"
 #include "core/state/StateManager.h"
 
@@ -147,10 +148,12 @@ float Preset::valueOr (params::ParamId id) const noexcept
     return values[params::toIndex (id)].value_or (params::paramDef (id).def);
 }
 
-Preset Preset::complete (const Metadata& meta, const std::array<float, params::kNumParams>& current)
+Preset Preset::complete (const Metadata& meta, const std::array<float, params::kNumParams>& current,
+                         const params::ShapeCurve& shapeCurve)
 {
     Preset p;
     p.meta = sanitise (meta);
+    p.shapeCurve = shapeCurve;
     for (std::size_t i = 0; i < params::kNumParams; ++i)
         if (isPresetParameter (params::kParamDefs[i].param))
             p.values[i] = current[i];
@@ -178,6 +181,9 @@ juce::String write (const Preset& preset, const juce::String& thunderVersion)
             p->setAttribute (kId, toJuce (def.id));
             p->setAttribute (kValue, valueText (def, *v));
         }
+
+    if (const auto curve = state::shapeCurveToTree (preset.shapeCurve); curve.isValid())
+        root.addChildElement (curve.createXml().release());
 
     juce::XmlElement::TextFormat format;
     format.lineWrapLength = 100;
@@ -255,6 +261,13 @@ ReadReport read (const juce::String& text, Preset& out)
             parameters.appendChild (entry, nullptr);
         }
     }
+
+    const auto* curveElement = xml->getChildByName (state::ids::shapeCurve.toString());
+    const auto curve = state::shapeCurveFromTree (curveElement != nullptr ? juce::ValueTree::fromXml (*curveElement)
+                                                                          : juce::ValueTree());
+    if (!curve)
+        return refused (ReadResult::badValue);
+    preset.shapeCurve = *curve;
 
     juce::ValueTree stateTree{state::ids::root};
     stateTree.setProperty (state::ids::stateVersion, version, nullptr);

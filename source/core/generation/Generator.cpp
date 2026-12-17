@@ -266,6 +266,8 @@ GeneratedSound generate (const Request& request, const RuleSet& rules)
         result.about = character->about;
     }
 
+    // (The drawn shape comes along as it is. It only plays where Shape is
+    // locked: rules never choose it.)
     const auto isOurs = [&request] (const ParamDef& def)
     { return moduleIndex (def.group).has_value() && !request.locks.isLocked (def.group); };
 

@@ -67,6 +67,14 @@ inline const juce::Identifier appliedName{"name"};
 inline const juce::Identifier appliedBefore{"Before"};
 inline const juce::Identifier appliedAfter{"After"};
 
+// The drawn shape (state::shapeCurveToTree): a child of Session, of a preset
+// file, and of the sounds generation keeps. Left out while it is the default.
+inline const juce::Identifier shapeCurve{"ShapeCurve"};
+inline const juce::Identifier shapePoint{"Point"};
+inline const juce::Identifier shapePointAt{"at"};
+inline const juce::Identifier shapePointLevel{"level"};
+inline const juce::Identifier shapePointBend{"bend"};
+
 // The host program last set or reported (PRD §9.12, FR-PRESET-015).
 inline const juce::Identifier presetProgram{"presetProgram"};
 

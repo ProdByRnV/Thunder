@@ -2,7 +2,9 @@
 
 #include "core/dsp/shape/ShapeModule.h"
 #include "core/dsp/space/SpaceModule.h"
+#include "plugin/params/ParameterLayout.h"
 #include "plugin/ui/Motion.h"
+#include "plugin/ui/ParamHelp.h"
 #include "plugin/ui/theme/ThunderFonts.h"
 #include "plugin/ui/theme/ThunderIcons.h"
 #include "plugin/ui/theme/ThunderTheme.h"
@@ -36,6 +38,16 @@ void setUpCaption (juce::Label& caption, const juce::String& text)
     caption.setJustificationType (juce::Justification::centred);
     caption.setInterceptsMouseClicks (false, false);
     caption.setAccessible (false);
+}
+
+// The built-in shapes, then the drawn one.
+juce::StringArray shapeTileNames()
+{
+    juce::StringArray names;
+    for (const auto name : params::kShapeTypeNames)
+        names.add (juce::String::fromUTF8 (name.data(), static_cast<int> (name.size())));
+    names.add ("Custom");
+    return names;
 }
 } // namespace
 
@@ -88,6 +100,7 @@ void ModulePanel::resetToDefaults()
         p.setValueNotifyingHost (p.getDefaultValue());
         p.endChangeGesture();
     }
+    resetMore();
 }
 
 void ModulePanel::setLocked (bool shouldBeLocked)
@@ -578,51 +591,126 @@ void DuckPanel::layoutBody (juce::Rectangle<int> area)
 // ---- Shape (§11.8)
 // -----------------------------------------------------------------------------------------------------
 
-ShapePanel::ShapePanel (juce::AudioProcessorValueTreeState& state, const VisualModel& visuals)
+ShapePanel::ShapePanel (juce::AudioProcessorValueTreeState& state, const VisualModel& visuals, ShapeCurveAccess curve)
     : ModulePanel (state, "Shape", ParamId::shapeOn)
-    , shape (addSegmented (ParamId::shapeType))
+    , picker ("Shape", shapeTileNames(), [this] (int tile) { choose (tile); })
     , rate (addDropdown (ParamId::shapeRate))
     , depth (addKnob (ParamId::shapeDepth, "Depth"))
     , smooth (addKnob (ParamId::shapeSmooth, "Smooth"))
     , display (visuals, state)
-    , typeWatcher (state, ParamId::shapeType, [this] (float) { display.repaint(); })
-    , depthWatcher (state, ParamId::shapeDepth, [this] (float) { display.repaint(); })
-    , smoothWatcher (state, ParamId::shapeSmooth, [this] (float) { display.repaint(); })
+    , drawing (visuals, state)
+    , access (std::move (curve))
+    , typeWatcher (state, ParamId::shapeType, [this] (float) { showChoice(); })
+    , customWatcher (state, ParamId::shapeCustom, [this] (float) { showChoice(); })
+    , depthWatcher (state, ParamId::shapeDepth, [this] (float) { repaintDisplays(); })
+    , smoothWatcher (state, ParamId::shapeSmooth, [this] (float) { repaintDisplays(); })
     , visualModel (visuals)
 {
-    body.addAndMakeVisible (display);
+    // The picker stands for two parameters: which built-in shape, and whether
+    // the drawn one plays instead.
+    picker.setComponentID (paramIdString (ParamId::shapeType));
+    picker.setDescription (help::describe (ParamId::shapeType));
+    picker.setTooltip (help::name (ParamId::shapeType) + ": " + help::describe (ParamId::shapeType));
+    picker.getSegment (kCustom).setComponentID (paramIdString (ParamId::shapeCustom));
+    picker.getSegment (kCustom).setDescription (help::describe (ParamId::shapeCustom));
+    picker.setOptionPainter ([this] (juce::Graphics& g, int tile, juce::Rectangle<float> area, juce::Colour ink)
+                             { paintTile (g, tile, area, ink); });
+    body.addAndMakeVisible (picker);
+    picker.toBack(); // first in the keyboard order
+    body.addChildComponent (display);
+    body.addChildComponent (drawing);
 
-    // Each segment draws its curve over one cycle (full level at the top).
-    shape.setOptionPainter (
-        [] (juce::Graphics& g, int option, juce::Rectangle<float> area, juce::Colour ink)
-        {
-            const auto type = static_cast<params::ShapeType> (option);
-            const auto steps = std::max (2, static_cast<int> (area.getWidth()) * 2);
-
-            juce::Path curve;
-            for (int i = 0; i <= steps; ++i)
-            {
-                // Just inside the cycle at the end, so a curve that resets
-                // at the next cycle shows its last value.
-                const auto phase = std::min (static_cast<double> (i) / steps, 0.9999);
-                const auto x = area.getX() + area.getWidth() * static_cast<float> (i) / static_cast<float> (steps);
-                const auto y = area.getBottom() - area.getHeight() * dsp::ShapeModule::shapeAt (type, phase);
-                if (i == 0)
-                    curve.startNewSubPath (x, y);
-                else
-                    curve.lineTo (x, y);
-            }
-
-            g.setColour (ink);
-            g.strokePath (curve, juce::PathStrokeType (size::shapeThumbStroke, juce::PathStrokeType::mitered));
-        });
+    drawing.getCurve = access.get;
+    drawing.setCurve = [this] (const params::ShapeCurve& c)
+    {
+        access.set (c);
+        shownVersion = access.getVersion();
+        picker.repaint(); // its tile
+    };
+    drawing.onDrawn = access.onDrawn;
+    collectCurve();
 
     setUpCaption (rateCaption, "RATE");
     body.addAndMakeVisible (rateCaption);
+    setUpCaption (
+        drawingHint,
+        "Click to add a point, drag to move it. Drag a ring to bend its line. Double-click "
+        "removes a point. Hold Shift to place points freely. Right-click to start from a built-in shape or undo.");
+    drawingHint.setJustificationType (juce::Justification::topLeft);
+    drawingHint.setMinimumHorizontalScale (1.0f);
+    body.addChildComponent (drawingHint);
+    showChoice();
+}
+
+void ShapePanel::choose (int tile)
+{
+    const auto custom = tile == kCustom;
+    if (!custom)
+        setParameterThroughHost (apvts, params::paramDef (ParamId::shapeType), static_cast<float> (tile));
+    setParameterThroughHost (apvts, params::paramDef (ParamId::shapeCustom), custom ? 1.0f : 0.0f);
+}
+
+void ShapePanel::showChoice()
+{
+    const auto custom = parameter (apvts, ParamId::shapeCustom).getValue() >= 0.5f;
+    const auto* type = apvts.getRawParameterValue (paramIdString (ParamId::shapeType));
+    picker.setSelectedOption (custom ? kCustom : juce::roundToInt (type->load()));
+    display.setVisible (!custom);
+    drawing.setVisible (custom);
+    drawingHint.setVisible (custom);
+    repaintDisplays();
+}
+
+void ShapePanel::repaintDisplays()
+{
+    display.repaint();
+    drawing.repaint();
+}
+
+void ShapePanel::collectCurve()
+{
+    const auto version = access.getVersion();
+    if (version == shownVersion)
+        return;
+    shownVersion = version;
+    drawing.curveChanged();
+    picker.repaint();
+}
+
+void ShapePanel::resetMore()
+{
+    drawing.startOver();
+}
+
+// A tile draws its curve over one cycle (full level at the top).
+void ShapePanel::paintTile (juce::Graphics& g, int tile, juce::Rectangle<float> area, juce::Colour ink) const
+{
+    const auto steps = std::max (2, static_cast<int> (area.getWidth()) * 2);
+
+    juce::Path curve;
+    for (int i = 0; i <= steps; ++i)
+    {
+        // Just inside the cycle at the end, so a curve that resets at the next
+        // cycle shows its last value.
+        const auto phase = std::min (static_cast<double> (i) / steps, 0.9999);
+        const auto level = tile == kCustom ? drawing.getShownCurve().levelAt (phase)
+                                           : dsp::ShapeModule::shapeAt (static_cast<params::ShapeType> (tile), phase);
+        const auto x = area.getX() + area.getWidth() * static_cast<float> (i) / static_cast<float> (steps);
+        const auto y = area.getBottom() - area.getHeight() * level;
+        if (i == 0)
+            curve.startNewSubPath (x, y);
+        else
+            curve.lineTo (x, y);
+    }
+
+    g.setColour (ink);
+    g.strokePath (curve, juce::PathStrokeType (size::shapeThumbStroke, juce::PathStrokeType::mitered));
 }
 
 void ShapePanel::refresh (const VisualModel::Changes& changes)
 {
+    collectCurve(); // a preset, a project or a layer may have brought another
+
     // The playhead moves only while the song does (or Shape counts its own time).
     const auto& activity = visualModel.getActivity();
     if (changes.modules && !reduceMotion::isOn() &&
@@ -630,30 +718,36 @@ void ShapePanel::refresh (const VisualModel::Changes& changes)
     {
         shownPhase = activity.shapePhase;
         shownGain = activity.shapeGain;
-        display.repaint();
+        repaintDisplays();
     }
 }
 
 void ShapePanel::layoutBody (juce::Rectangle<int> area)
 {
-    const auto thumb = size::shapeThumbWidth + 2 * space::s1;
-    shape.setBounds (
-        area.removeFromTop (size::shapeThumbHeight + 2 * space::s1).withWidth (shape.getNumSegments() * thumb));
+    // The shape over one cycle on the right, the whole height: room to draw.
+    const auto right = area.removeFromRight (size::shapeDisplayWidth);
+    display.setBounds (right);
+    drawing.setBounds (right);
+
+    const auto tile = size::shapeThumbWidth + 2 * space::s1;
+    area.setWidth (picker.getNumSegments() * tile);
+    picker.setBounds (area.removeFromTop (size::shapeThumbHeight + 2 * space::s1));
     area.removeFromTop (space::s3);
 
     const auto medium = ThunderKnob::Size::medium;
     auto row = area.removeFromTop (knobHeight (medium));
+    const auto column = row.getWidth() / 3;
 
     // The dropdown lines up with the knobs' dials, its caption with their labels.
-    auto rateCell = cell (row, 0);
+    auto rateCell = row.removeFromLeft (column);
     rateCaption.setBounds (rateCell.removeFromTop (size::labelHeight));
     rate.setBounds (rateCell.withSizeKeepingCentre (size::rateDropdownWidth, size::controlHeight));
 
-    depth.setBounds (knobIn (cell (row, 1), medium));
-    smooth.setBounds (knobIn (cell (row, 2), medium));
+    depth.setBounds (knobIn (row.removeFromLeft (column), medium));
+    smooth.setBounds (knobIn (row, medium));
 
     area.removeFromTop (space::s3);
-    display.setBounds (area.removeFromTop (size::shapeDisplayHeight).withWidth (size::shapeDisplayWidth));
+    drawingHint.setBounds (area);
 }
 
 } // namespace thunder::ui

@@ -2,6 +2,7 @@
 
 #include "core/engine/Module.h"
 #include "core/host/MusicalClock.h"
+#include "core/params/ShapeCurve.h"
 #include "core/util/Smoother.h"
 
 #include <array>
@@ -10,7 +11,28 @@
 namespace thunder::dsp
 {
 
-// Tempo-synced volume shapes (PRD §7.9, FR-SHAPE-001…004; PRD DEC-050).
+// A drawn shape's running integral, worked out from its points: nothing to
+// allocate, and cheap enough to follow a curve while it is being drawn.
+class DrawnShape
+{
+public:
+    DrawnShape() noexcept { set ({}); }
+
+    // [RT]
+    void set (const params::ShapeCurve& newCurve) noexcept;
+    const params::ShapeCurve& getCurve() const noexcept { return curve; }
+
+    // The level averaged over `width` (a share of the cycle, > 0) centred on `phase`.
+    float smoothedAt (double phase, double width) const noexcept;
+
+private:
+    double integralAt (double x) const noexcept;
+
+    params::ShapeCurve curve;
+    std::array<double, params::ShapeCurve::kMaxPoints> areas{}; // up to each point
+};
+
+// Tempo-synced volume shapes (PRD §7.9, FR-SHAPE-001…005; PRD DEC-050, DEC-076).
 //
 // One cycle of the chosen shape lasts the chosen note value (2 bars … 1/16
 // triplet). The gain is a function of the song position, so the shape stays
@@ -28,6 +50,7 @@ namespace thunder::dsp
 //   Gate       full for the first half, silent for the second
 //   Ramp Up    φ;  Ramp Down  1 − φ
 //   Chop       four short slices, each full for its first 60%
+// With `shapeCustom` on, the drawn shape (params::ShapeCurve) plays instead.
 // Depth sets how far the gain dips: gain = 1 − depth·(1 − shape).
 //
 // Smooth softens the edges by averaging the shape over a window centred on
@@ -35,7 +58,7 @@ namespace thunder::dsp
 // the same at any width): 0% = 1.5 ms, just enough to avoid clicks, 100% = half
 // a cycle. Centred means the smoothing never shifts the shape off the grid.
 // A 1 ms one-pole on the final gain catches the jumps at transport starts,
-// loops and rate changes.
+// loops and rate changes, and when the shape changes or is drawn on.
 class ShapeModule final : public Module
 {
 public:
@@ -69,6 +92,7 @@ private:
 
     // Running integral of each shape over one cycle, kTableSize + 1 points.
     std::array<std::vector<double>, kNumShapes> integrals;
+    DrawnShape drawn;
 
     float gain = 1.0f;      // after the one-pole
     float gainCoeff = 0.0f; // one-pole coefficient per sample

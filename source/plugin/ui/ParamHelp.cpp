@@ -152,6 +152,8 @@ juce::String describe (ParamId id)
             return "Switches the rhythmic volume shape on or off.";
         case ParamId::shapeType:
             return "The volume shape repeated in time with your song.";
+        case ParamId::shapeCustom:
+            return "Plays the shape you draw instead of a built-in one.";
         case ParamId::shapeRate:
             return "How long one shape lasts, in note values.";
         case ParamId::shapeDepth:

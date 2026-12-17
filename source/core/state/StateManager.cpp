@@ -65,7 +65,7 @@ std::span<const Migration> stateMigrations() noexcept
 juce::ValueTree createState (const juce::ValueTree& parameters, const SessionState& session,
                              const juce::String& pluginVersion, const juce::ValueTree& source,
                              const juce::ValueTree& morphSoundB, const juce::ValueTree& captureTray,
-                             const juce::ValueTree& generation)
+                             const juce::ValueTree& generation, const juce::ValueTree& shapeCurve)
 {
     juce::ValueTree root{ids::root};
     root.setProperty (ids::stateVersion, kCurrentStateVersion, nullptr);
@@ -80,6 +80,8 @@ juce::ValueTree createState (const juce::ValueTree& parameters, const SessionSta
         sessionTree.appendChild (captureTray.createCopy(), nullptr);
     if (generation.isValid())
         sessionTree.appendChild (generation.createCopy(), nullptr);
+    if (shapeCurve.isValid())
+        sessionTree.appendChild (shapeCurve.createCopy(), nullptr);
     root.appendChild (sessionTree, nullptr);
     return root;
 }
@@ -132,6 +134,7 @@ std::optional<LoadedState> loadState (const juce::ValueTree& saved)
     loaded.morphSoundB = sessionTree.getChildWithName (ids::morphSoundB).createCopy();
     loaded.captureTray = sessionTree.getChildWithName (ids::captureTray).createCopy();
     loaded.generation = sessionTree.getChildWithName (ids::generation).createCopy();
+    loaded.shapeCurve = sessionTree.getChildWithName (ids::shapeCurve).createCopy();
     return loaded;
 }
 

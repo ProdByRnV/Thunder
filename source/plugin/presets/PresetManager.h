@@ -32,11 +32,14 @@ namespace thunder
 class PresetManager
 {
 public:
-    // How the manager reads and writes the session it lives in.
+    // How the manager reads and writes the session it lives in, and the drawn
+    // shape, the part of the sound that isn't a parameter.
     struct SessionAccess
     {
         std::function<state::SessionState()> get;
         std::function<void (const state::SessionState&)> set;
+        std::function<params::ShapeCurve()> getShapeCurve;
+        std::function<void (const params::ShapeCurve&)> setShapeCurve;
     };
 
     PresetManager (juce::AudioProcessorValueTreeState& apvts, SessionAccess session, juce::File settingsFile);
@@ -129,6 +132,7 @@ public:
     struct RevertPoint
     {
         std::array<float, params::kNumParams> values{};
+        params::ShapeCurve shapeCurve;
         juce::String presetName, presetKey;
         bool modified = false;
         presets::Metadata meta;
@@ -211,6 +215,7 @@ private:
 
     mutable juce::CriticalSection snapshotLock; // never taken on the audio thread
     Values snapshot{};
+    params::ShapeCurve curveSnapshot;
     bool snapshotValid = true; // false: "modified" stays until the next load or save
 
     JUCE_DECLARE_NON_COPYABLE (PresetManager)

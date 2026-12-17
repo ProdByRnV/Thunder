@@ -10,6 +10,7 @@
 #include "core/params/ParamSnapshot.h"
 #include "core/perform/SoundB.h"
 #include "core/state/SessionState.h"
+#include "core/util/TripleBuffer.h"
 #include "presets/PresetManager.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -120,6 +121,18 @@ public:
     void setSoundB (std::optional<perform::SoundB> b);
     std::optional<perform::SoundB> getSoundB() const;
 
+    // [any thread but the audio thread] Shape's drawn shape (PRD FR-SHAPE-005):
+    // part of the sound and saved with the project, but not a host parameter.
+    // The audio thread takes a new one at its next block. The version goes up
+    // with every change, so a view can tell when to redraw.
+    void setShapeCurve (const params::ShapeCurve& curve);
+    params::ShapeCurve getShapeCurve() const;
+    int getShapeCurveVersion() const noexcept { return shapeCurveVersion.load (std::memory_order_relaxed); }
+
+    // [MSG] The same from a hand on the drawing: the host learns that the
+    // project changed. Once per drag, when it ends.
+    void shapeCurveDrawn();
+
     // [MSG] The values Morph is sending to the modules now (for the knobs'
     // second ring): nullopt unless Morph is between A and a B.
     std::optional<params::ParamSnapshot> getMorphedValues() const;
@@ -203,10 +216,18 @@ private:
     mutable juce::CriticalSection sessionLock; // never taken on the audio thread
     state::SessionState session;
 
-    PresetManager presetManager{
-        apvts,
-        {[this] { return getSessionState(); }, [this] (const state::SessionState& s) { setSessionState (s); }},
-        settingsFile};
+    mutable juce::CriticalSection shapeCurveLock; // never taken on the audio thread
+    params::ShapeCurve shapeCurve;
+    util::TripleBuffer<params::ShapeCurve> shapeCurveForAudio;
+    std::atomic<int> shapeCurveVersion{0};
+
+    PresetManager presetManager{apvts,
+                                {[this] { return getSessionState(); }, [this] (const state::SessionState& s)
+                                 { setSessionState (s); }, [this] { return getShapeCurve(); },
+                                 [this] (const params::ShapeCurve& c) { setShapeCurve (c); }},
+                                settingsFile};
+
+    params::ParamSnapshot soundNow() const; // [MSG] every parameter and the drawn shape
 
     generation::Workbench::Job makeGenerationJob(); // [MSG] for the sound, source and song now
     void setModules (const params::ParamSnapshot& values, const generation::Locks& except);

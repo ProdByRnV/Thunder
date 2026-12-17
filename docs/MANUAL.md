@@ -178,12 +178,22 @@ A rhythmic volume shape on the layer, locked to your song's bars and beats. [Off
 
 | Control | What it does | Range [default] |
 |---|---|---|
-| Shape | Pump, Swell, Gate, Ramp Up, Ramp Down or Chop. | [Pump] |
+| Shape | Pump, Swell, Gate, Ramp Up, Ramp Down, Chop, or Custom: the shape you draw. | [Pump] |
 | Rate | How long one shape lasts. | 2 bars to 1/16 triplet, dotted and triplet values included [1/4] |
 | Depth | How deep the shape cuts into the layer's volume. | 0–100% [60%] |
 | Smooth | Softens the shape's edges. | 0–100% [20%] |
 
-The Shape panel draws one cycle with a playhead at your song's position. Shape keeps time while the transport is stopped.
+The Shape panel draws one cycle with a playhead at your song's position, full level at the top. Shape keeps time while the transport is stopped.
+
+**Drawing your own shape.** Choose Custom, the last tile. The line is your drawing; the fill shows the level Shape applies, with Depth and Smooth.
+
+- **Click** an empty spot to add a point, and keep dragging to place it. **Drag** any point to move it. The first and last points stay at the ends.
+- **Double-click** a point to remove it.
+- **Drag the ring** in the middle of a line up or down to bend the line. Double-click the ring to straighten it.
+- Points snap to sixteenths of the cycle. Hold **Shift** to place them freely. Two points at the same place make a sudden step.
+- **Right-click** for **Start from** (any of the built-in shapes, to draw on from) and **Undo**.
+
+You hear the shape while you draw. It can have up to 32 points and is saved with your project and your presets. In your DAW, the **Shape Custom** parameter switches between your drawing and the built-in shape.
 
 ### Duck
 

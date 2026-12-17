@@ -83,6 +83,11 @@ TEST_CASE ("Chain CPU and reset times", "[.][measure][chainmeasure]")
         dsp::ShapeModule shape;
         shape.prepare ({kRate, 256, 2});
         std::printf ("  %-40s %5.2f%%\n", "Shape (Pump 1/4)", percentOfCore (shape, input, defaults));
+        auto custom = defaults;
+        custom.set (ParamId::shapeCustom, 1.0f);
+        while (custom.shapeCurve.add (0.75f, 0.5f) > 0)
+            custom.shapeCurve.setBend (custom.shapeCurve.count - 2, 0.5f);
+        std::printf ("  %-40s %5.2f%%\n", "Shape (Custom, 32 points)", percentOfCore (shape, input, custom));
     }
     for (const auto& [name, mode] : {std::pair{"Duck (Envelope)", params::DuckMode::Envelope},
                                      std::pair{"Duck (Spectral)", params::DuckMode::Spectral}})

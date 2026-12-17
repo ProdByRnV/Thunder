@@ -121,6 +121,8 @@ target_sources(ThunderCore INTERFACE
     core/params/ParamSnapshot.h
     core/params/ParamText.cpp
     core/params/ParamText.h
+    core/params/ShapeCurve.cpp
+    core/params/ShapeCurve.h
     core/perform/PerformControls.cpp
     core/perform/PerformanceStage.cpp
     core/perform/PerformanceStage.h
@@ -134,6 +136,8 @@ target_sources(ThunderCore INTERFACE
     core/presets/PresetLibrary.h
     core/state/SessionState.cpp
     core/state/SessionState.h
+    core/state/ShapeCurveState.cpp
+    core/state/ShapeCurveState.h
     core/state/StateIds.h
     core/state/StateManager.cpp
     core/state/StateManager.h
@@ -204,6 +208,8 @@ target_sources(ThunderPluginCode INTERFACE
     plugin/ui/components/MorphControl.h
     plugin/ui/components/ModuleDisplays.cpp
     plugin/ui/components/ModuleDisplays.h
+    plugin/ui/components/ShapeDrawView.cpp
+    plugin/ui/components/ShapeDrawView.h
     plugin/ui/components/Controls.cpp
     plugin/ui/components/Controls.h
     plugin/ui/components/ThunderKnob.cpp

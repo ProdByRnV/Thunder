@@ -4,6 +4,7 @@
 #include "plugin/ThunderEditor.h"
 #include "plugin/ThunderProcessor.h"
 #include "plugin/ui/ParamUi.h"
+#include "plugin/ui/regions/ModulePanels.h"
 #include "support/TestHost.h"
 #include "support/TestSettings.h"
 
@@ -151,6 +152,22 @@ TEST_CASE ("Editor snapshot of the module panels' live displays", "[.][editorsho
         test::playMelody (processor, head, 2.3, rate, 512, frame);
         save (e, juce::String ("display-") + name, 1.0f);
     }
+
+    // A drawn shape, with the pointer on one of its points.
+    e.selectModule (7);
+    processor.setShapeCurve (params::ShapeCurve::from (params::ShapeType::Swell));
+    apvts.getParameter ("shapeCustom")->setValueNotifyingHost (1.0f);
+    e.updateVisuals (true, 0.0);
+    auto& drawing = dynamic_cast<ui::ShapePanel&> (e.getModulePanel (7)).getDrawing();
+    drawing.press ({120.0f, 60.0f}, true);
+    drawing.dragTo ({140.0f, 70.0f}, true);
+    drawing.release();
+    drawing.press ({300.0f, 160.0f}, true);
+    test::playMelody (processor, head, 2.3, rate, 512, frame);
+    save (e, "display-shape-custom", 1.0f);
+    save (e, "display-shape-custom-200", 2.0f);
+    drawing.release();
+    e.selectModule (8);
 
     auto* duckMode = apvts.getParameter ("duckMode");
     duckMode->setValueNotifyingHost (1.0f);

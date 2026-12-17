@@ -2,6 +2,7 @@
 
 #include "ThunderEditor.h"
 #include "core/host/TransportState.h"
+#include "core/state/ShapeCurveState.h"
 #include "core/state/StateIds.h"
 #include "core/state/StateManager.h"
 #include "core/state/UserSettings.h"
@@ -129,6 +130,8 @@ void ThunderProcessor::process (juce::AudioBuffer<float>& buffer, bool bypass)
         buffer.clear (ch, 0, numSamples);
 
     snapshot.readFrom (parameterRefs);
+    shapeCurveForAudio.update();
+    snapshot.shapeCurve = shapeCurveForAudio.get();
     engine.getCapture().setOfflineRender (isNonRealtime());
     engine.getAudition().setOfflineRender (isNonRealtime());
     auto transport = TransportState::fromPlayHead (getPlayHead());
@@ -299,9 +302,10 @@ void ThunderProcessor::getStateInformation (juce::MemoryBlock& destData)
         const juce::ScopedLock lock (trayLock);
         tray = captureTray.toValueTree();
     }
-    const auto tree = state::createState (
-        apvts.copyState(), current, THUNDER_VERSION_STRING, analysisWorker.getSourceRef().toValueTree(),
-        b ? b->toValueTree (THUNDER_VERSION_STRING) : juce::ValueTree(), tray, workbench.toValueTree());
+    const auto tree = state::createState (apvts.copyState(), current, THUNDER_VERSION_STRING,
+                                          analysisWorker.getSourceRef().toValueTree(),
+                                          b ? b->toValueTree (THUNDER_VERSION_STRING) : juce::ValueTree(), tray,
+                                          workbench.toValueTree(), state::shapeCurveToTree (getShapeCurve()));
 
     state::writeBinaryState (tree, destData);
 }
@@ -339,6 +343,9 @@ void ThunderProcessor::setStateInformation (const void* data, int sizeInBytes)
                 ranged->sendValueChangedMessageToListeners (legal);
             }
         }
+
+    // A damaged drawing is the only thing lost with it.
+    setShapeCurve (state::shapeCurveFromTree (loaded->shapeCurve).value_or (params::ShapeCurve{}));
 
     setSessionState (loaded->session);
     presetManager.rememberLoadedSound (loaded->session);
@@ -452,10 +459,42 @@ std::optional<perform::SoundB> ThunderProcessor::getSoundB() const
     return soundB;
 }
 
+void ThunderProcessor::setShapeCurve (const params::ShapeCurve& curve)
+{
+    if (!curve.isValid())
+        return;
+
+    // One writer at a time, as for sound B.
+    const juce::ScopedLock lock (shapeCurveLock);
+    if (curve == shapeCurve)
+        return;
+    shapeCurve = curve;
+    shapeCurveForAudio.write (curve);
+    shapeCurveVersion.fetch_add (1, std::memory_order_relaxed);
+}
+
+params::ShapeCurve ThunderProcessor::getShapeCurve() const
+{
+    const juce::ScopedLock lock (shapeCurveLock);
+    return shapeCurve;
+}
+
+void ThunderProcessor::shapeCurveDrawn()
+{
+    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+}
+
+params::ParamSnapshot ThunderProcessor::soundNow() const
+{
+    params::ParamSnapshot now;
+    now.readFrom (parameterRefs);
+    now.shapeCurve = getShapeCurve();
+    return now;
+}
+
 std::optional<params::ParamSnapshot> ThunderProcessor::getMorphedValues() const
 {
-    params::ParamSnapshot a;
-    a.readFrom (parameterRefs);
+    const auto a = soundNow();
     const auto t = juce::jlimit (0.0f, 1.0f, a.get (params::ParamId::morphAmount) / 100.0f);
 
     const auto b = getSoundB();
@@ -496,7 +535,7 @@ generation::Workbench::Job ThunderProcessor::makeGenerationJob()
     // While another file loads, the one before it is still there: not for this.
     if (auto source = analysisWorker.getSourceStatus(); source.phase == analysis::AnalysisWorker::SourcePhase::Ready)
         job.source = std::move (source.buffer);
-    job.request.current.readFrom (parameterRefs);
+    job.request.current = soundNow();
     job.song = {songBpm.load(), songNumerator.load(), songDenominator.load()};
     if (preparedSampleRate > 0.0)
         job.sampleRate = preparedSampleRate;
@@ -544,6 +583,10 @@ void ThunderProcessor::setModules (const params::ParamSnapshot& values, const ge
     for (const auto& def : params::kParamDefs)
         if (generation::moduleIndex (def.group) && !except.isLocked (def.group))
             setParameterThroughHost (apvts, def, values.get (def.param));
+
+    // A drawn shape that wouldn't play doesn't replace the one there.
+    if (!except.isLocked (params::Group::Shape) && values.isOn (params::ParamId::shapeCustom))
+        setShapeCurve (values.shapeCurve);
 }
 
 void ThunderProcessor::auditionCandidate (std::shared_ptr<const generation::Candidate> candidate)
@@ -555,8 +598,7 @@ void ThunderProcessor::applyCandidate (const generation::Candidate& candidate)
 {
     if (!isApplied (candidate)) // again changes nothing, so it isn't a step to undo
     {
-        params::ParamSnapshot before;
-        before.readFrom (parameterRefs);
+        const auto before = soundNow();
         setModules (candidate.sound.sound, workbench.keptBy (candidate));
         workbench.applied (candidate, before);
     }
@@ -565,9 +607,11 @@ void ThunderProcessor::applyCandidate (const generation::Candidate& candidate)
 
 bool ThunderProcessor::isApplied (const generation::Candidate& candidate) const
 {
-    params::ParamSnapshot now;
-    now.readFrom (parameterRefs);
+    const auto now = soundNow();
     const auto kept = workbench.keptBy (candidate);
+    if (!kept.isLocked (params::Group::Shape) && candidate.sound.sound.isOn (params::ParamId::shapeCustom) &&
+        !(now.shapeCurve == candidate.sound.sound.shapeCurve))
+        return false;
     return std::all_of (params::kParamDefs.begin(), params::kParamDefs.end(),
                         [&] (const params::ParamDef& def)
                         {
@@ -579,8 +623,7 @@ bool ThunderProcessor::isApplied (const generation::Candidate& candidate) const
 
 void ThunderProcessor::exportCandidate (std::shared_ptr<const generation::Candidate> candidate)
 {
-    params::ParamSnapshot now;
-    now.readFrom (parameterRefs);
+    const auto now = soundNow();
     const auto settings = state::UserSettings::load (settingsFile);
     workbench.requestExport (std::move (candidate),
                              {settings.getCapturesFolder(), settings.captureFormat,

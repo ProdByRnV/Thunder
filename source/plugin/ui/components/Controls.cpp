@@ -85,10 +85,11 @@ public:
     }
 
     // The control's tooltip, wherever the pointer is on it; a pictured segment
-    // names itself first.
+    // names itself first. A segment with a description of its own shows that.
     juce::String getTooltip() override
     {
-        return owner.optionPainter ? getButtonText() + " - " + owner.getTooltip() : owner.getTooltip();
+        const auto shown = getDescription().isNotEmpty() ? getDescription() : owner.getTooltip();
+        return owner.optionPainter ? getButtonText() + " - " + shown : shown;
     }
 
 private:
