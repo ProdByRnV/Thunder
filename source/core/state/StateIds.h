@@ -41,7 +41,8 @@ inline const juce::Identifier sourceBpm{"bpm"};
 inline const juce::Identifier sourceBars{"bars"};
 inline const juce::Identifier sourceTimeSigNumerator{"timeSigNumerator"};
 inline const juce::Identifier sourceTimeSigDenominator{"timeSigDenominator"};
-inline const juce::Identifier sourceEmbedded{"embedded"}; // FLAC, base64
+inline const juce::Identifier sourceSongStart{"songStart"}; // quarter notes; captures only
+inline const juce::Identifier sourceEmbedded{"embedded"};   // FLAC, base64
 
 // Morph's sound B (PRD §9.12 morphSoundB, FR-PLAY-002): a child of Session
 // holding one ThunderPreset document (perform::SoundB).

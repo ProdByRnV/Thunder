@@ -89,6 +89,7 @@ void AnalysisWorker::loadCapture (const juce::File& file, const CaptureInfo& inf
         ref.bars = info.bars;
         ref.timeSigNumerator = info.timeSigNumerator;
         ref.timeSigDenominator = info.timeSigDenominator;
+        ref.songStart = info.songStart;
         status.phase = SourcePhase::Loading;
         status.progress = 0.0f;
         status.name = file.getFileName();
@@ -270,6 +271,7 @@ void AnalysisWorker::runJob (const Job& job)
         buffer.bars = job.capture.bars;
         buffer.timeSigNumerator = job.capture.timeSigNumerator;
         buffer.timeSigDenominator = job.capture.timeSigDenominator;
+        buffer.songStart = job.capture.songStart;
     }
     else if (job.kind == Job::Kind::restore)
     {
@@ -278,6 +280,7 @@ void AnalysisWorker::runJob (const Job& job)
         buffer.bars = job.ref.bars;
         buffer.timeSigNumerator = job.ref.timeSigNumerator;
         buffer.timeSigDenominator = job.ref.timeSigDenominator;
+        buffer.songStart = job.ref.songStart;
         buffer.gridOffsetSamples = job.ref.gridOffsetSamples;
     }
 

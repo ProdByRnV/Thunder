@@ -115,16 +115,7 @@ void CaptureWriter::begin (const CaptureBlock& startBlock)
     partialFile = partialFileFor (finalFile);
     std::unique_ptr<juce::OutputStream> stream = std::move (claimed.stream);
 
-    using Options = juce::AudioFormatWriterOptions;
-    const auto isFloat = s.format == CaptureFormat::Float32;
-    const auto options =
-        Options{}
-            .withSampleRate (startBlock.start.sampleRate)
-            .withNumChannels (2)
-            .withBitsPerSample (isFloat ? 32 : 24)
-            .withSampleFormat (isFloat ? Options::SampleFormat::floatingPoint : Options::SampleFormat::integral);
-
-    writer = juce::WavAudioFormat().createWriterFor (stream, options);
+    writer = createWavWriter (stream, startBlock.start.sampleRate, s.format);
     if (writer == nullptr)
     {
         stream.reset();

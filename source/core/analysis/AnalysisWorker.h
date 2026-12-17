@@ -66,6 +66,7 @@ public:
         int bars = 0;
         int timeSigNumerator = 4;
         int timeSigDenominator = 4;
+        double songStart = 0.0; // quarter notes
     };
 
     explicit AnalysisWorker (AnalysisTap& tap);

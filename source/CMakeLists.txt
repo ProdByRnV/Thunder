@@ -86,12 +86,20 @@ target_sources(ThunderCore INTERFACE
     core/engine/OutputStage.h
     core/engine/ThunderEngine.cpp
     core/engine/ThunderEngine.h
+    core/generation/AuditionPlayer.cpp
+    core/generation/AuditionPlayer.h
+    core/generation/Candidate.cpp
+    core/generation/Candidate.h
+    core/generation/CandidateWorker.cpp
+    core/generation/CandidateWorker.h
     core/generation/Features.cpp
     core/generation/Features.h
     core/generation/Generator.cpp
     core/generation/Generator.h
     core/generation/RuleSet.cpp
     core/generation/RuleSet.h
+    core/generation/SourceLoop.cpp
+    core/generation/SourceLoop.h
     core/host/MusicalClock.cpp
     core/host/MusicalClock.h
     core/host/TransportState.cpp

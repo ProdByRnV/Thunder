@@ -16,6 +16,7 @@
 #include "core/dsp/time/TimeModule.h"
 #include "core/dsp/tone/ToneModule.h"
 #include "core/dsp/width/WidthModule.h"
+#include "core/generation/AuditionPlayer.h"
 #include "core/host/TransportState.h"
 #include "core/params/ParamSnapshot.h"
 #include "core/perform/PerformanceStage.h"
@@ -123,6 +124,12 @@ public:
     perform::PerformanceStage& getPerformance() noexcept { return performance; }
     const perform::PerformanceStage& getPerformance() const noexcept { return performance; }
 
+    // Plays a generated layer in place of the live one (PRD FR-GEN-004). It
+    // comes in where the layer meets the dry signal, so Mix, Output Gain, the
+    // limiter, the visualiser and Layer captures treat it as the layer.
+    generation::AuditionPlayer& getAudition() noexcept { return audition; }
+    const generation::AuditionPlayer& getAudition() const noexcept { return audition; }
+
     // The grain module, for tests and diagnostics.
     const dsp::GrainModule& getGrains() const noexcept { return grains.get(); }
     const dsp::TimeModule& getTime() const noexcept { return time.get(); }
@@ -197,6 +204,9 @@ private:
     std::array<std::vector<float>, kNumChannels> inputTap; // the input for Input captures
     dsp::SafetyLimiter layerTapLimiter;
     bool layerTapActive = false;
+
+    generation::AuditionPlayer audition;
+    params::ParamSnapshot auditionParams; // the chunk's values with the audition's Output Mode
 
     visual::VisualTap visual;
     analysis::AnalysisTap analysisTap;

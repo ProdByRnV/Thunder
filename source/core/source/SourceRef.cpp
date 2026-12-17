@@ -3,6 +3,8 @@
 #include "SourceLoader.h"
 #include "core/state/StateIds.h"
 
+#include <cmath>
+
 namespace thunder::source
 {
 
@@ -31,6 +33,7 @@ juce::ValueTree SourceRef::toValueTree() const
         tree.setProperty (ids::sourceBars, bars, nullptr);
         tree.setProperty (ids::sourceTimeSigNumerator, timeSigNumerator, nullptr);
         tree.setProperty (ids::sourceTimeSigDenominator, timeSigDenominator, nullptr);
+        tree.setProperty (ids::sourceSongStart, songStart, nullptr);
     }
     if (embedded != nullptr)
         tree.setProperty (ids::sourceEmbedded, juce::var (*embedded), nullptr); // raw bytes; base64 in XML
@@ -57,6 +60,8 @@ SourceRef SourceRef::fromValueTree (const juce::ValueTree& tree)
             juce::jlimit (1, 32, static_cast<int> (tree.getProperty (ids::sourceTimeSigNumerator, 4)));
         ref.timeSigDenominator =
             juce::jlimit (1, 32, static_cast<int> (tree.getProperty (ids::sourceTimeSigDenominator, 4)));
+        const auto savedStart = static_cast<double> (tree.getProperty (ids::sourceSongStart, 0.0));
+        ref.songStart = std::abs (savedStart) < 1.0e6 ? savedStart : 0.0; // also false for NaN
     }
 
     // A copy far larger than Thunder writes isn't one of its own: ignore it.

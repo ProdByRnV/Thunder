@@ -136,4 +136,18 @@ juce::File finishCaptureFile (const juce::File& partial, const juce::File& wante
     return partial.moveFileTo (target) ? target : juce::File();
 }
 
+std::unique_ptr<juce::AudioFormatWriter> createWavWriter (std::unique_ptr<juce::OutputStream>& stream,
+                                                          double sampleRate, CaptureFormat format)
+{
+    using Options = juce::AudioFormatWriterOptions;
+    const auto isFloat = format == CaptureFormat::Float32;
+    const auto options =
+        Options{}
+            .withSampleRate (sampleRate)
+            .withNumChannels (2)
+            .withBitsPerSample (isFloat ? 32 : 24)
+            .withSampleFormat (isFloat ? Options::SampleFormat::floatingPoint : Options::SampleFormat::integral);
+    return juce::WavAudioFormat().createWriterFor (stream, options);
+}
+
 } // namespace thunder::capture

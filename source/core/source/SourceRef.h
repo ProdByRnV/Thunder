@@ -13,7 +13,7 @@ namespace thunder::source
 // survives the file being moved or the project being opened elsewhere.
 //
 //   <Source path="…" gridOffsetSamples="0" captured="1" bpm="140" bars="4"
-//           timeSigNumerator="4" timeSigDenominator="4" embedded="…base64 FLAC…"/>
+//           timeSigNumerator="4" timeSigDenominator="4" songStart="16" embedded="…base64 FLAC…"/>
 struct SourceRef
 {
     juce::String path;
@@ -23,6 +23,7 @@ struct SourceRef
     int bars = 0;
     int timeSigNumerator = 4;
     int timeSigDenominator = 4;
+    double songStart = 0.0;                            // quarter notes; see SourceBuffer
     std::shared_ptr<const juce::MemoryBlock> embedded; // null = path only
 
     bool isEmpty() const noexcept { return path.isEmpty() && embedded == nullptr; }

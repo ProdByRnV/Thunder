@@ -6,6 +6,7 @@
 #include "core/capture/CaptureTray.h"
 #include "core/capture/CaptureWriter.h"
 #include "core/engine/ThunderEngine.h"
+#include "core/generation/CandidateWorker.h"
 #include "core/params/ParamSnapshot.h"
 #include "core/perform/SoundB.h"
 #include "core/state/SessionState.h"
@@ -138,6 +139,35 @@ public:
     capture::CaptureTray getCaptureTray();
     void removeFromCaptureTray (const juce::File& file);
 
+    // [MSG] Layer generation (PRD FR-GEN-003…010): a set of candidates made in
+    // the background from the source, at the song's tempo, sample rate and the
+    // session's Quality. Locked modules keep their current settings. Progress
+    // and the candidates are in getCandidates().
+    void generateCandidates (std::uint32_t seed, float intensity, const generation::Locks& locks,
+                             int count = generation::CandidateWorker::kDefaultCount);
+    void cancelCandidates() { candidateWorker.cancel(); }
+    generation::CandidateWorker::Status getCandidates() const { return candidateWorker.getStatus(); }
+
+    // [MSG] Trying one out in place of the live layer (null = back to it), with
+    // its melody or alone. Nothing in the project changes.
+    void auditionCandidate (std::shared_ptr<const generation::Candidate> candidate);
+    generation::AuditionPlayer& getAudition() noexcept { return engine.getAudition(); }
+
+    // [MSG] Applies a candidate: its settings become the plugin's, through the
+    // host like moves of the controls, and the live layer plays again. Modules
+    // locked when it was made, the output, key and performance controls stay.
+    void applyCandidate (const generation::Candidate& candidate);
+
+    // [MSG] Writes a candidate's WAV into the captures folder in the
+    // background, to drag into the DAW: at the current Layer Level and Output
+    // Gain. Asking again for the same one costs nothing.
+    void exportCandidate (std::shared_ptr<const generation::Candidate> candidate);
+    generation::CandidateWorker::ExportStatus
+    getCandidateExport (const std::shared_ptr<const generation::Candidate>& candidate) const
+    {
+        return candidateWorker.getExport (candidate);
+    }
+
     // [MSG] The visualiser's data (ARCHITECTURE §6.4).
     UiBridge& getUiBridge() noexcept { return uiBridge; }
 
@@ -149,6 +179,7 @@ private:
     ThunderEngine engine;
     analysis::AnalysisWorker analysisWorker{engine.getAnalysisTap()}; // after the engine: destroyed first
     capture::CaptureWriter captureWriter{engine.getCapture()};        // after the worker it reports to
+    generation::CandidateWorker candidateWorker;
     UiBridge uiBridge{engine.getVisualTap()};
     juce::File settingsFile;
 
@@ -185,6 +216,12 @@ private:
 
     mutable juce::CriticalSection trayLock; // never taken on the audio thread
     capture::CaptureTray captureTray;
+
+    // The song's tempo and meter as of the latest block, for candidates of
+    // sources that have none of their own.
+    std::atomic<double> songBpm{TransportState::kFallbackBpm};
+    std::atomic<int> songNumerator{TransportState::kFallbackNumerator};
+    std::atomic<int> songDenominator{TransportState::kFallbackDenominator};
 
     double preparedSampleRate = 0.0; // 0 until prepareToPlay
 

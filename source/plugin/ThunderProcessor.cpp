@@ -35,8 +35,8 @@ ThunderProcessor::ThunderProcessor()
     captureWriter.onCaptureFinished = [this] (const juce::File& file, const capture::CaptureStart& start)
     {
         if (start.source == capture::CaptureSource::Input)
-            analysisWorker.loadCapture (file,
-                                        {start.bpm, start.bars, start.timeSigNumerator, start.timeSigDenominator});
+            analysisWorker.loadCapture (
+                file, {start.bpm, start.bars, start.timeSigNumerator, start.timeSigDenominator, start.songStart});
 
         // Every finished capture goes into the tray (PRD FR-CAPT-011).
         const juce::ScopedLock lock (trayLock);
@@ -63,6 +63,9 @@ void ThunderProcessor::prepareToPlay (double sampleRate, int)
 
     analysisWorker.setLiveDetection (getSessionState().keyAutoDetect);
     analysisWorker.start();
+
+    // Candidates play at the sample rate they were made for.
+    candidateWorker.renderAgainAt (sampleRate);
 }
 
 void ThunderProcessor::releaseResources() {}
@@ -127,7 +130,11 @@ void ThunderProcessor::process (juce::AudioBuffer<float>& buffer, bool bypass)
 
     snapshot.readFrom (parameterRefs);
     engine.getCapture().setOfflineRender (isNonRealtime());
+    engine.getAudition().setOfflineRender (isNonRealtime());
     auto transport = TransportState::fromPlayHead (getPlayHead());
+    songBpm.store (transport.bpm, std::memory_order_relaxed);
+    songNumerator.store (transport.timeSigNumerator, std::memory_order_relaxed);
+    songDenominator.store (transport.timeSigDenominator, std::memory_order_relaxed);
 
     // In parts the bypass line has room for (a multiple of the engine's chunk,
     // so the output is the same as one call).
@@ -477,6 +484,47 @@ void ThunderProcessor::removeFromCaptureTray (const juce::File& file)
 {
     const juce::ScopedLock lock (trayLock);
     captureTray.remove (file);
+}
+
+void ThunderProcessor::generateCandidates (std::uint32_t seed, float intensity, const generation::Locks& locks,
+                                           int count)
+{
+    generation::CandidateWorker::Job job;
+    job.source = analysisWorker.getSourceStatus().buffer;
+    job.request.seed = seed;
+    job.request.intensity = juce::jlimit (0.0f, 1.0f, intensity);
+    job.request.locks = locks;
+    job.request.current.readFrom (parameterRefs);
+    job.song = {songBpm.load(), songNumerator.load(), songDenominator.load()};
+    if (preparedSampleRate > 0.0)
+        job.sampleRate = preparedSampleRate;
+    job.quality = getSessionState().quality;
+    job.count = count;
+    candidateWorker.generate (std::move (job));
+}
+
+void ThunderProcessor::auditionCandidate (std::shared_ptr<const generation::Candidate> candidate)
+{
+    engine.getAudition().play (std::move (candidate));
+}
+
+void ThunderProcessor::applyCandidate (const generation::Candidate& candidate)
+{
+    for (const auto& def : params::kParamDefs)
+        if (generation::moduleIndex (def.group) && !candidate.locks.isLocked (def.group))
+            setParameterThroughHost (apvts, def, candidate.sound.sound.get (def.param));
+
+    engine.getAudition().stop();
+}
+
+void ThunderProcessor::exportCandidate (std::shared_ptr<const generation::Candidate> candidate)
+{
+    params::ParamSnapshot now;
+    now.readFrom (parameterRefs);
+    const auto settings = state::UserSettings::load (settingsFile);
+    candidateWorker.requestExport (std::move (candidate),
+                                   {settings.getCapturesFolder(), settings.captureFormat,
+                                    now.get (params::ParamId::layerLevel) + now.get (params::ParamId::outputGain)});
 }
 
 capture::CaptureStatus ThunderProcessor::getCaptureStatus() const

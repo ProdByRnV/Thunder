@@ -38,6 +38,10 @@ struct SourceBuffer
     // captures both start on a bar.
     std::int64_t gridOffsetSamples = 0;
 
+    // Where that bar is in the song, in quarter notes. 0 (the start of the
+    // song) for files.
+    double songStart = 0.0;
+
     // Its key, note density, register, brightness, attacks and loudness.
     analysis::AnalysisResult melody;
 

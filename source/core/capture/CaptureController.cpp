@@ -173,6 +173,17 @@ void CaptureController::process (const float* const* mix, const float* const* la
     clock += numSamples;
 }
 
+namespace
+{
+// The bar line `offset` samples into the chunk, free of the rounding to samples.
+double nearestBarLine (const TransportState& transport, int offset, double rate) noexcept
+{
+    const auto position = transport.ppqPosition + offset / transport.samplesPerQuarterNote (rate);
+    const auto bar = transport.quarterNotesPerBar();
+    return transport.ppqLastBarStart + std::round ((position - transport.ppqLastBarStart) / bar) * bar;
+}
+} // namespace
+
 void CaptureController::beginRecording (const TransportState& transport, int offset,
                                         const params::ParamSnapshot& snapshot) noexcept
 {
@@ -187,6 +198,7 @@ void CaptureController::beginRecording (const TransportState& transport, int off
     recordingTail.store (false, std::memory_order_relaxed);
     endSample = -1;
     // At this chunk's start the bar line is `offset` samples ahead.
+    const auto barAt = nearestBarLine (transport, offset, sampleRate);
     beatsDone = -offset / transport.samplesPerQuarterNote (sampleRate);
     beatsToRecord = bars * transport.quarterNotesPerBar();
     hasExpectedPpq = false;
@@ -205,6 +217,7 @@ void CaptureController::beginRecording (const TransportState& transport, int off
     start.start.keyRoot = key.root;
     start.start.keyScale = static_cast<int> (params::enumIndex (key.scale));
     start.start.expectedFrames = expectedFrames;
+    start.start.songStart = barAt;
     start.start.tail = tail;
     start.start.loop = loop;
     queue.push (&start, 1);

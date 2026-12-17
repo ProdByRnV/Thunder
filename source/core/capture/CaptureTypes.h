@@ -46,6 +46,7 @@ struct CaptureStart
     int keyRoot = 0;                 // params::KeyRoot index
     int keyScale = 0;                // params::Scale index
     std::int64_t expectedFrames = 0; // bars at the starting tempo; for progress only
+    double songStart = 0.0;          // where the first bar is in the song, in quarter notes
 
     // PRD FR-CAPT-004: keep recording after the last bar until the layer goes
     // quiet (Include Tail), and fold that tail back onto the start so the file

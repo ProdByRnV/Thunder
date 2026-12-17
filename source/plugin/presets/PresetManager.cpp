@@ -2,6 +2,7 @@
 
 #include "core/presets/FactoryOrder.h"
 #include "core/state/UserSettings.h"
+#include "plugin/params/ParameterLayout.h"
 
 #include <cmath>
 #include <mutex>
@@ -21,20 +22,6 @@ juce::String toJuce (std::string_view text)
 bool isSessionParameter (params::ParamId id) noexcept
 {
     return id == params::ParamId::keyRoot || id == params::ParamId::keyScale || id == params::ParamId::outputMode;
-}
-
-void setParameter (juce::AudioProcessorValueTreeState& apvts, const params::ParamDef& def, float value)
-{
-    if (auto* parameter = apvts.getParameter (toJuce (def.id)))
-    {
-        const auto target = parameter->convertTo0to1 (value);
-        if (std::abs (parameter->getValue() - target) < 1.0e-7f)
-            return;
-
-        parameter->beginChangeGesture();
-        parameter->setValueNotifyingHost (target);
-        parameter->endChangeGesture();
-    }
 }
 } // namespace
 
@@ -291,7 +278,7 @@ void PresetManager::apply (const presets::Preset& preset)
         if (!presets::isPresetParameter (def.param) || (preserve && isSessionParameter (def.param)))
             continue;
 
-        setParameter (apvts, def, preset.valueOr (def.param));
+        setParameterThroughHost (apvts, def, preset.valueOr (def.param));
     }
 }
 
@@ -418,7 +405,7 @@ void PresetManager::revertTo (const RevertPoint& point)
 {
     for (const auto& def : params::kParamDefs)
         if (presets::isPresetParameter (def.param))
-            setParameter (apvts, def, point.values[params::toIndex (def.param)]);
+            setParameterThroughHost (apvts, def, point.values[params::toIndex (def.param)]);
 
     loadedMeta = point.meta;
     {

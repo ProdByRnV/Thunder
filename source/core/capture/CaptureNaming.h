@@ -2,7 +2,10 @@
 
 #include "CaptureTypes.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
+
+#include <memory>
 
 // Capture file names (PRD FR-CAPT-009, ARCHITECTURE §8.3):
 //   Thunder_<preset>_<key>_<bpm>bpm_<bars>bars_<yyyyMMdd-HHmmss>.wav
@@ -51,5 +54,10 @@ ClaimedCaptureFile claimCaptureFile (const juce::File& folder, const juce::Strin
 // capture from another process has taken it meanwhile; never replaces a file.
 // Returns the file it became, or juce::File() if the rename failed.
 juce::File finishCaptureFile (const juce::File& partial, const juce::File& wanted);
+
+// [BG] A stereo WAV writer in the user's format. Takes `stream` over; null (and
+// the stream untouched) if it couldn't be made.
+std::unique_ptr<juce::AudioFormatWriter> createWavWriter (std::unique_ptr<juce::OutputStream>& stream,
+                                                          double sampleRate, CaptureFormat format);
 
 } // namespace thunder::capture

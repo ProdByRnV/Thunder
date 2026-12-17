@@ -3,6 +3,8 @@
 #include "core/params/ParamDefs.h"
 #include "core/params/ParamText.h"
 
+#include <cmath>
+
 namespace thunder
 {
 
@@ -82,6 +84,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     }
 
     return layout;
+}
+
+void setParameterThroughHost (juce::AudioProcessorValueTreeState& apvts, const params::ParamDef& def, float value)
+{
+    if (auto* parameter = apvts.getParameter (toJuceString (def.id)))
+    {
+        const auto target = parameter->convertTo0to1 (value);
+        if (std::abs (parameter->getValue() - target) < 1.0e-7f)
+            return;
+
+        parameter->beginChangeGesture();
+        parameter->setValueNotifyingHost (target);
+        parameter->endChangeGesture();
+    }
 }
 
 } // namespace thunder

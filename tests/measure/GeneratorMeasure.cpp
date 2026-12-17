@@ -5,7 +5,9 @@
 #include "support/LayerRender.h"
 
 #include "core/analysis/MelodyAnalyzer.h"
+#include "core/generation/CandidateWorker.h"
 #include "core/generation/Generator.h"
+#include "core/source/SourceLoader.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -113,5 +115,61 @@ TEST_CASE ("Generated layers for several melodies", "[.][generatormeasure]")
                           << std::setw (6) << heard.brightnessHz << " Hz\n";
             }
         }
+    }
+}
+
+// How long a set of candidates takes, and how well their loops join (ROADMAP
+// T-1.3-01). Hidden: run with ThunderTests "[candidatemeasure]".
+TEST_CASE ("Candidate rendering time and loop joins", "[.][candidatemeasure]")
+{
+    const auto makeSource = [] (const test::Tune& tune, int bars)
+    {
+        auto s = std::make_shared<source::SourceBuffer>();
+        s->audio = test::asStereo (test::playTune (tune, kRate, bars * 2.0));
+        s->sampleRate = kRate;
+        source::finishSource (*s);
+        return s;
+    };
+
+    for (const auto bars : {2, 4, 8, 16})
+    {
+        generation::CandidateWorker worker;
+        generation::CandidateWorker::Job job;
+        job.source = makeSource (sources().front().tune, bars);
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+        worker.generate (job);
+        while (worker.getStatus().phase == generation::CandidateWorker::Phase::Rendering)
+            juce::Thread::sleep (2);
+        std::cout << bars << " bars: 4 candidates in "
+                  << juce::roundToInt (juce::Time::getMillisecondCounterHiRes() - start) << " ms\n";
+    }
+
+    // The step over the join, against the 99.9th percentile of the steps around
+    // it (the last and first 20 ms): above 1 stands out.
+    for (const auto& source : sources())
+    {
+        generation::Request request;
+        const auto buffer = makeSource (source.tune, 2);
+        request.melody = buffer->melody;
+        const auto loop = generation::makeSourceLoop (*buffer, {}, kRate);
+        std::cout << source.name << ":";
+        for (std::uint32_t seed = 1; seed <= 12; ++seed)
+        {
+            request.seed = seed * 7919u;
+            const auto c =
+                generation::renderCandidate (generation::generate (request), {}, loop, params::Quality::Standard);
+            const auto n = c->audio.getNumSamples();
+            const auto* d = c->audio.getReadPointer (0);
+            std::vector<float> steps;
+            for (int i = 1; i < 960; ++i)
+            {
+                steps.push_back (std::abs (d[i] - d[i - 1]));
+                steps.push_back (std::abs (d[n - i] - d[n - i - 1]));
+            }
+            std::sort (steps.begin(), steps.end());
+            const auto usual = steps[steps.size() * 999 / 1000];
+            std::cout << " " << std::fixed << std::setprecision (2) << std::abs (d[0] - d[n - 1]) / (usual + 1.0e-6f);
+        }
+        std::cout << "\n";
     }
 }

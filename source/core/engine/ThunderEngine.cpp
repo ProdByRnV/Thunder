@@ -54,6 +54,7 @@ void ThunderEngine::prepare (double newSampleRate, params::Quality newQuality)
     outputGain.prepare (sampleRate);
     autoGain.prepare (sampleRate);
     output.prepare (sampleRate);
+    audition.prepare (sampleRate, kMaxChunkSize);
 
     nonFiniteReplaced.store (0, std::memory_order_relaxed);
     moduleResets.store (0, std::memory_order_relaxed);
@@ -186,7 +187,13 @@ void ThunderEngine::processChunk (float* const* channels, int numSamples, const 
         }
     }
 
-    inputGain.apply (channels, kNumChannels, numSamples);
+    // A generated layer being tried out, and its melody: they get the same
+    // gains as the live signals. They come in after the chain's latency.
+    const auto auditioning = audition.begin (context.transport.delayedBy (chainLatency, sampleRate), numSamples);
+    float* const* tried[2] = {audition.melody(), audition.layer()};
+
+    float* withMelody[2 * kNumChannels] = {channels[0], channels[1], tried[0][0], tried[0][1]};
+    inputGain.apply (withMelody, auditioning ? 2 * kNumChannels : kNumChannels, numSamples);
 
     // After the input gain, so bad input and gain overflow are both caught
     // before anything reaches the DSP.
@@ -228,12 +235,26 @@ void ThunderEngine::processChunk (float* const* channels, int numSamples, const 
     // Output Mode and Mix combine the layer with the aligned dry signal, then
     // Output Gain.
     autoGain.process (channels, dryChannels, kNumChannels, numSamples, context.params.isOn (ParamId::autoGain));
-    layerLevel.apply (channels, kNumChannels, numSamples);
+    float* withLayer[2 * kNumChannels] = {channels[0], channels[1], tried[1][0], tried[1][1]};
+    layerLevel.apply (withLayer, auditioning ? 2 * kNumChannels : kNumChannels, numSamples);
     staticStage.process (channels, numSamples, staticFrame);
 
     // Duck keys from the aligned dry signal, after Auto Gain (PRD DEC-051).
     juce::dsp::AudioBlock<float> layerBlock (channels, kNumChannels, static_cast<std::size_t> (numSamples));
     duck.process (layerBlock, ProcessContext{context.transport, context.params, dryChannels});
+
+    const auto* outputParams = &context.params;
+    if (auditioning)
+    {
+        audition.mixInto (channels, dryChannels, numSamples);
+        if (audition.isPlaying())
+        {
+            const auto mode = audition.isSolo() ? params::OutputMode::LayerOnly : params::OutputMode::Blend;
+            auditionParams = context.params;
+            auditionParams.set (ParamId::outputMode, static_cast<float> (params::enumIndex (mode)));
+            outputParams = &auditionParams;
+        }
+    }
 
     // The visualiser sees the aligned dry signal and the layer before the mix.
     if (visual.isActive())
@@ -244,7 +265,7 @@ void ThunderEngine::processChunk (float* const* channels, int numSamples, const 
         for (int ch = 0; ch < kNumChannels; ++ch)
             juce::FloatVectorOperations::copy (tapChannels[ch], channels[ch], numSamples);
 
-    output.process (channels, dryChannels, kNumChannels, numSamples, context.params);
+    output.process (channels, dryChannels, kNumChannels, numSamples, *outputParams);
 
     // One smoother for both, so the tap gets exactly the output's gain curve.
     float* gained[2 * kNumChannels] = {channels[0], channels[1], tapChannels[0], tapChannels[1]};
