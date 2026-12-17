@@ -314,4 +314,60 @@ void ReductionMeter::paintContent (juce::Graphics& g, juce::Rectangle<float> are
     g.drawText (getValueText(), text, juce::Justification::centredRight, false);
 }
 
+// ---- DuckBandsView
+// ---------------------------------------------------------------------------------------------------
+
+DuckBandsView::DuckBandsView (const VisualModel& v, juce::AudioProcessorValueTreeState& state)
+    : ModuleDisplay (v, state)
+{
+    setTitle ("Duck bands");
+    setDescription ("Where Duck is turning the layer down now: low notes at the left, high at the right, 0 to 24 dB "
+                    "from the top.");
+    setTooltip ("Where Duck is turning the layer down now: low at the left, high at the right.");
+}
+
+float DuckBandsView::xFor (double hz, juce::Rectangle<float> area) noexcept
+{
+    // Each band's column is centred on its frequency.
+    const auto band = std::log2 (hz / dsp::SpectralDuck::kLowestHz) * dsp::SpectralDuck::kBandsPerOctave;
+    return area.getX() + area.getWidth() * static_cast<float> ((band + 0.5) / kNumBands);
+}
+
+juce::Rectangle<float> DuckBandsView::barFor (int band, float reductionDb, juce::Rectangle<float> area) noexcept
+{
+    const auto width = area.getWidth() / static_cast<float> (kNumBands);
+    return juce::Rectangle<float> (area.getX() + width * static_cast<float> (band), area.getY(), width,
+                                   area.getHeight() * ReductionMeter::fraction (reductionDb))
+        .reduced (size::duckBandsGap * 0.5f, 0.0f);
+}
+
+void DuckBandsView::paintContent (juce::Graphics& g, juce::Rectangle<float> area)
+{
+    // Quarter lines: −6, −12 and −18 dB.
+    g.setColour (colour::borderSubtle);
+    for (int db = 6; db < 24; db += 6)
+        g.fillRect (juce::Rectangle<float> (
+            area.getX(), area.getY() + area.getHeight() * ReductionMeter::fraction (static_cast<float> (db)),
+            area.getWidth(), border::width));
+
+    g.setColour (colour::accentSecondary);
+    const auto& bands = visuals.getActivity().duckBands;
+    for (int b = 0; b < kNumBands; ++b)
+    {
+        const auto db = static_cast<float> (bands[static_cast<std::size_t> (b)]) * 0.1f;
+        if (db > 0.0f)
+            g.fillRect (barFor (b, db, area));
+    }
+
+    g.setColour (colour::textSecondary);
+    g.setFont (fonts::mono (type::caption));
+    for (const auto& [hz, name] : {std::pair<double, const char*>{100.0, "100"}, {1000.0, "1k"}, {10000.0, "10k"}})
+        g.drawText (name,
+                    juce::Rectangle<float> (static_cast<float> (size::labelHeight) * 3.0f,
+                                            static_cast<float> (size::labelHeight))
+                        .withCentre ({xFor (hz, area), 0.0f})
+                        .withBottomY (area.getBottom()),
+                    juce::Justification::centred, false);
+}
+
 } // namespace thunder::ui

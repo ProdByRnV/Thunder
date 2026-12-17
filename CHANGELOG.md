@@ -12,6 +12,7 @@ Each release's notes on GitHub are taken from its section below.
   - **Lock** a module, in the panel or with the padlock next to its switch, and the layers keep it exactly as you set it.
   - The same melody, **seed**, Intensity and locks always give the same layers, so you can copy a seed and come back to it.
   - **Undo** and **Redo** go back through the layers you made and applied. All of it is saved with your project.
+- **Duck** has a second mode, **Spectral**: it turns the layer down only at the frequencies where your melody is strongest, so the rest of the layer stays audible. A display shows where. Envelope, which turns the whole layer down, works as before.
 - The **source strip** now describes the melody under its name: its lowest and highest note, how many notes start each second, whether its tone is dark, warm or bright and its attacks soft, firm or sharp, and its loudness in LUFS. Hover over the strip to read it in full.
 
 ## 1.0.0

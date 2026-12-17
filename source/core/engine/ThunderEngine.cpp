@@ -138,9 +138,9 @@ void ThunderEngine::process (float* const* channels, int numSamples, const Trans
             chunk = performance.limitChunk (samplesProcessed, chunk);
 
         const auto& performed =
-            performing ? performance.process (morphed, transport.delayedBy (chainLatency, sampleRate), samplesProcessed,
-                                              chunk)
-                       : morphed;
+            performing
+                ? performance.process (morphed, transport.delayedBy (chainLatency, sampleRate), samplesProcessed, chunk)
+                : morphed;
         last = &performed;
 
         const auto inputDb = performed.get (ParamId::inputGain);
@@ -295,6 +295,10 @@ void ThunderEngine::processChunk (float* const* channels, int numSamples, const 
         visual::ModuleActivity activity;
         activity.staticValues = staticFrame.values;
         activity.duckReductionDb = duck.getReductionDb();
+        const auto& bands = duck.getBandReductionsDb();
+        static_assert (std::tuple_size_v<dsp::SpectralDuck::Bands> == visual::ModuleActivity::kDuckBands);
+        for (std::size_t b = 0; b < bands.size(); ++b)
+            activity.duckBands[b] = static_cast<std::uint8_t> (std::clamp (bands[b] * 10.0f + 0.5f, 0.0f, 255.0f));
         activity.shapePhase = shape.get().getLastPhase();
         activity.shapeGain = shape.get().getLastGain();
         visual.tapOutput (channels, numSamples, context.transport, limiter.getGainReductionDb(), activity);

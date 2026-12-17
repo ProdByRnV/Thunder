@@ -116,4 +116,23 @@ private:
     void paintContent (juce::Graphics& g, juce::Rectangle<float> area) override;
 };
 
+// Duck in Spectral mode (§11.9): where it turns the layer down, lowest band at
+// the left. Each band is a violet bar from the top, 0 to −24 dB.
+class DuckBandsView final : public ModuleDisplay
+{
+public:
+    DuckBandsView (const VisualModel& visuals, juce::AudioProcessorValueTreeState& apvts);
+
+    static constexpr int kNumBands = static_cast<int> (visual::ModuleActivity::kDuckBands);
+
+    // Band `band`'s bar in `area`, as tall as its reduction (dB).
+    static juce::Rectangle<float> barFor (int band, float reductionDb, juce::Rectangle<float> area) noexcept;
+
+    // Where `hz` is across `area`.
+    static float xFor (double hz, juce::Rectangle<float> area) noexcept;
+
+private:
+    void paintContent (juce::Graphics& g, juce::Rectangle<float> area) override;
+};
+
 } // namespace thunder::ui

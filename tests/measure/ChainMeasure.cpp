@@ -5,6 +5,7 @@
 
 #include "support/TestSignals.h"
 
+#include "core/dsp/duck/DuckModule.h"
 #include "core/dsp/gain/AutoGain.h"
 #include "core/dsp/gain/SafetyLimiter.h"
 #include "core/dsp/grains/GrainModule.h"
@@ -82,6 +83,26 @@ TEST_CASE ("Chain CPU and reset times", "[.][measure][chainmeasure]")
         dsp::ShapeModule shape;
         shape.prepare ({kRate, 256, 2});
         std::printf ("  %-40s %5.2f%%\n", "Shape (Pump 1/4)", percentOfCore (shape, input, defaults));
+    }
+    for (const auto& [name, mode] : {std::pair{"Duck (Envelope)", params::DuckMode::Envelope},
+                                     std::pair{"Duck (Spectral)", params::DuckMode::Spectral}})
+    {
+        dsp::DuckModule duck;
+        duck.prepare ({kRate, 256, 2});
+        auto s = defaults;
+        s.set (ParamId::duckOn, 1.0f);
+        s.set (ParamId::duckMode, static_cast<float> (params::enumIndex (mode)));
+        std::vector<float> l = input, r = input;
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+        for (std::size_t from = 0; from + 256 <= l.size(); from += 256)
+        {
+            float* channels[] = {l.data() + from, r.data() + from};
+            const float* key[] = {input.data() + from, input.data() + from};
+            juce::dsp::AudioBlock<float> block (channels, 2, 256);
+            duck.process (block, ProcessContext{TransportState{}, s, key});
+        }
+        const auto ms = juce::Time::getMillisecondCounterHiRes() - start;
+        std::printf ("  %-40s %5.2f%%\n", name, ms / 10000.0 * 100.0);
     }
     {
         dsp::AutoGain autoGain;

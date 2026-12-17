@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 // What the audio thread tells the visualiser (PRD UI-VIS-001…008, ARCHITECTURE
@@ -17,8 +18,12 @@ struct ModuleActivity
     // order: Position, Pitch, Filter, Pan, Level).
     std::array<float, 5> staticValues{};
     float duckReductionDb = 0.0f; // Duck's reduction (≥ 0)
-    float shapePhase = 0.0f;      // where Shape is in its cycle, 0 … 1
-    float shapeGain = 1.0f;       // the gain Shape applies
+    // In Spectral mode, the reduction in each of Duck's bands, lowest first, in
+    // tenths of a dB (0 … 24 dB); all 0 in Envelope mode.
+    static constexpr std::size_t kDuckBands = 16;
+    std::array<std::uint8_t, kDuckBands> duckBands{};
+    float shapePhase = 0.0f; // where Shape is in its cycle, 0 … 1
+    float shapeGain = 1.0f;  // the gain Shape applies
 };
 
 // About 1.3 ms of audio (64 samples at 48 kHz): the waveform's min/max and the

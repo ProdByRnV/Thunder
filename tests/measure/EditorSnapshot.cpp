@@ -152,6 +152,11 @@ TEST_CASE ("Editor snapshot of the module panels' live displays", "[.][editorsho
         save (e, juce::String ("display-") + name, 1.0f);
     }
 
+    auto* duckMode = apvts.getParameter ("duckMode");
+    duckMode->setValueNotifyingHost (1.0f);
+    test::playMelody (processor, head, 2.3, rate, 512, frame);
+    save (e, "display-duck-spectral", 1.0f);
+
     processor.setPlayHead (nullptr);
     processor.editorBeingDeleted (editor.get());
 }

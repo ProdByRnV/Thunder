@@ -55,6 +55,8 @@ target_sources(ThunderCore INTERFACE
     core/capture/CaptureWriter.h
     core/dsp/duck/DuckModule.cpp
     core/dsp/duck/DuckModule.h
+    core/dsp/duck/SpectralDuck.cpp
+    core/dsp/duck/SpectralDuck.h
     core/dsp/gain/AutoGain.h
     core/dsp/gain/LoudnessMeter.h
     core/dsp/gain/SafetyLimiter.h

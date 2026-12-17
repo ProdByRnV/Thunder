@@ -59,6 +59,7 @@ target_sources(ThunderTests PRIVATE
     unit/SourceTests.cpp
     unit/SourceUiTests.cpp
     unit/SpaceModuleTests.cpp
+    unit/SpectralDuckTests.cpp
     unit/StateTests.cpp
     unit/TransportStateTests.cpp
     unit/ToneModuleTests.cpp

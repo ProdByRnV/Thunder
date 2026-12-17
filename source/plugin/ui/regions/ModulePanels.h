@@ -257,8 +257,8 @@ private:
     const VisualModel& visualModel;
 };
 
-// UI.md §11.9: Mode (Envelope; Spectral comes later and isn't shown), Amount,
-// Release and the reduction meter.
+// UI.md §11.9: Mode, Amount, Release and the reduction meter; in Spectral mode
+// also where the layer is turned down.
 class DuckPanel final : public ModulePanel
 {
 public:
@@ -266,6 +266,7 @@ public:
 
     void refresh (const VisualModel::Changes& changes) override;
     ReductionMeter& getMeter() noexcept { return meter; }
+    DuckBandsView& getBands() noexcept { return bands; }
 
 private:
     void layoutBody (juce::Rectangle<int> area) override;
@@ -276,6 +277,10 @@ private:
     ReductionMeter meter;
     juce::Label meterCaption;
     juce::String shownReduction;
+    DuckBandsView bands;
+    decltype (visual::ModuleActivity::duckBands) shownBands{};
+    ParameterWatcher modeWatcher;
+    const VisualModel& visualModel;
 };
 
 } // namespace thunder::ui

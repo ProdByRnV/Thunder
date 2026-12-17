@@ -187,15 +187,17 @@ The Shape panel draws one cycle with a playhead at your song's position. Shape k
 
 ### Duck
 
-Turns the layer down while your melody plays, so the layer stays behind it. [Off]
+Turns the layer down while your melody plays, so the layer stays behind it: all of it, or only the parts of its sound where your melody is. [Off]
 
 | Control | What it does | Range [default] |
 |---|---|---|
 | Amount | How much quieter the layer gets while your melody plays. | 0–100% [40%] |
 | Release | How quickly the layer comes back up. | 10–1000 ms [150 ms] |
-| Mode | **Envelope** follows your melody's level. | [Envelope] |
+| Mode | **Envelope** turns the whole layer down. **Spectral** turns down only the frequencies where your melody is strongest. | [Envelope] |
 
-Duck works in Layer Only too: it still listens to your melody. A meter shows how far it is turning the layer down.
+Use Envelope when the layer should step back and return between notes. Use Spectral when it should stay audible around the melody, for example keeping its air and low end while the melody's own range clears. Spectral uses a little more CPU and adds no latency.
+
+Duck works in Layer Only too: it still listens to your melody. A meter shows how far it is turning the layer down; in Spectral, the furthest of all frequencies, with a display of where below it: low at the left, high at the right.
 
 ## Output
 

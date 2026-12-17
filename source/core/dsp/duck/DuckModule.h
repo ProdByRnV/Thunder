@@ -1,13 +1,18 @@
 #pragma once
 
+#include "SpectralDuck.h"
+
 #include "core/engine/Module.h"
 #include "core/util/Smoother.h"
+
+#include <vector>
 
 namespace thunder::dsp
 {
 
-// Duck (PRD §7.10, FR-DUCK-001/003; PRD DEC-051): keeps the layer behind the
-// melody by turning it down while the melody is loud.
+// Duck (PRD §7.10, FR-DUCK-001…003; PRD DEC-051, DEC-075): keeps the layer
+// behind the melody by turning it down while the melody is loud: all of it
+// (Envelope) or only where the melody is (Spectral, see SpectralDuck).
 //
 // - Key: the dry signal, delayed to line up with the layer (ProcessContext::
 //   dryKey), so ducking follows the notes you hear. It is the internal dry
@@ -19,7 +24,8 @@ namespace thunder::dsp
 //   between. The full amount is Amount × 24 dB.
 // - The reduction follows the wanted one like a compressor's gain: down in
 //   5 ms, back up with Release (10 ms … 1 s, the time constant in dB).
-// - Spectral mode (v2.0) ducks like Envelope until then.
+// - Both modes want the same reduction for the same melody; Spectral spreads it
+//   over the bands. Changing the mode fades one out and the other in over 20 ms.
 // - It runs after Auto Gain, not in the module chain, so the slow loudness
 //   correction doesn't undo it (PRD DEC-051). It switches itself: off fades
 //   the reduction out over 20 ms, whatever Release is, and then costs nothing.
@@ -39,8 +45,12 @@ public:
     // The reduction for a key envelope at `keyDb` and Amount `share` (0 … 1).
     static float reductionDb (float keyDb, float share) noexcept;
 
-    // The reduction applied to the last sample, for the meter (dB, ≥ 0).
-    float getReductionDb() const noexcept { return lastAppliedDb; }
+    // The reduction applied to the last sample, for the meter (dB, ≥ 0); in
+    // Spectral mode, the largest of the bands'.
+    float getReductionDb() const noexcept { return lastAppliedDb + spectral.getLargestReductionDb(); }
+
+    // Spectral's reduction in each band (dB, ≥ 0); all 0 in Envelope mode.
+    const SpectralDuck::Bands& getBandReductionsDb() const noexcept { return spectral.getReductionsDb(); }
 
 private:
     double sampleRate = 44100.0;
@@ -49,10 +59,16 @@ private:
     float peakReleaseCoeff = 0.0f;
     util::LinearSmoother amount;
     util::LinearSmoother releaseMs;
-    util::LinearSmoother presence; // 1 = on, 0 = off: scales the reduction, so switching never jumps
+    // 1 = on in that mode, 0 = not: they scale the reduction, so switching Duck
+    // or its mode never jumps.
+    util::LinearSmoother envelopePresence, spectralPresence;
     bool firstChunk = true;
-    float reduction = 0.0f;     // in dB, following the wanted one
-    float lastAppliedDb = 0.0f; // the same with `presence`
+    float reduction = 0.0f;     // Envelope's, in dB, following the wanted one
+    float lastAppliedDb = 0.0f; // the same with its presence
+
+    SpectralDuck spectral;
+    bool spectralRan = false;
+    std::vector<float> wantedDb, spectralShare; // one chunk, for Spectral
 };
 
 } // namespace thunder::dsp

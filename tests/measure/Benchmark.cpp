@@ -80,6 +80,8 @@ TEST_CASE ("Block-processing benchmark", "[.][measure][benchmark]")
                           ParamId::staticTgtFilter, ParamId::staticTgtPan})
         everything.set (id, 1.0f);
     everything.set (ParamId::staticRate, 8.0f);
+    auto spectral = everything;
+    spectral.set (ParamId::duckMode, static_cast<float> (params::enumIndex (params::DuckMode::Spectral)));
 
     struct Case
     {
@@ -90,7 +92,8 @@ TEST_CASE ("Block-processing benchmark", "[.][measure][benchmark]")
     const Case cases[] = {{"Defaults, Eco", &defaults, params::Quality::Eco},
                           {"Defaults, Standard", &defaults, params::Quality::Standard},
                           {"Defaults, High", &defaults, params::Quality::High},
-                          {"Every module on, Standard", &everything, params::Quality::Standard}};
+                          {"Every module on, Standard", &everything, params::Quality::Standard},
+                          {"Every module on, Duck Spectral", &spectral, params::Quality::Standard}};
 
     juce::String table;
     table << "| Case (48 kHz, 256 samples, one core) | Average | Slowest block |\n|---|---|---|\n";

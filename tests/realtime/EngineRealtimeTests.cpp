@@ -388,6 +388,7 @@ TEST_CASE ("Duck, Autopan, the grain extras and every reverb mode do not allocat
                                           ParamId::grainSync, ParamId::grainFreeze})
                         snapshot.set (id, (chunk / (30 + 7 * static_cast<std::size_t> (id))) % 2 == 0 ? 1.0f : 0.0f);
                     snapshot.set (ParamId::duckRelease, 10.0f + static_cast<float> (chunk % 900));
+                    snapshot.set (ParamId::duckMode, static_cast<float> ((chunk / 45) % 2));
                     snapshot.set (ParamId::autopanRate, static_cast<float> (chunk % 15));
                     snapshot.set (ParamId::grainDensity, 1.0f + static_cast<float> (chunk % 100));
                     if (chunk == 400)

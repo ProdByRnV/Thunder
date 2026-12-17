@@ -525,14 +525,19 @@ void WidthPanel::layoutBody (juce::Rectangle<int> area)
 
 DuckPanel::DuckPanel (juce::AudioProcessorValueTreeState& state, const VisualModel& visuals)
     : ModulePanel (state, "Duck", ParamId::duckOn)
-    , mode (addSegmented (ParamId::duckMode, {static_cast<int> (params::enumIndex (params::DuckMode::Envelope))}))
+    , mode (addSegmented (ParamId::duckMode))
     , amount (addKnob (ParamId::duckAmount, "Amount"))
     , release (addKnob (ParamId::duckRelease, "Release"))
     , meter (visuals, state)
+    , bands (visuals, state)
+    , modeWatcher (state, ParamId::duckMode, [this] (float index)
+                   { bands.setVisible (juce::roundToInt (index) == static_cast<int> (params::DuckMode::Spectral)); })
+    , visualModel (visuals)
 {
     setUpCaption (meterCaption, "REDUCTION");
     body.addAndMakeVisible (meterCaption);
     body.addAndMakeVisible (meter);
+    body.addChildComponent (bands);
 }
 
 void DuckPanel::refresh (const VisualModel::Changes& changes)
@@ -542,6 +547,12 @@ void DuckPanel::refresh (const VisualModel::Changes& changes)
     {
         shownReduction = reduction;
         meter.repaint();
+    }
+    const auto& now = visualModel.getActivity().duckBands;
+    if (changes.modules && now != shownBands)
+    {
+        shownBands = now;
+        bands.repaint();
     }
 }
 
@@ -559,6 +570,9 @@ void DuckPanel::layoutBody (juce::Rectangle<int> area)
     auto meterArea = cell (row, 2, 2);
     meterCaption.setBounds (meterArea.removeFromTop (size::labelHeight));
     meter.setBounds (meterArea.withSizeKeepingCentre (meterArea.getWidth(), size::reductionMeterHeight));
+
+    area.removeFromTop (space::s3);
+    bands.setBounds (area.removeFromTop (size::duckBandsHeight).withWidth (size::duckBandsWidth));
 }
 
 // ---- Shape (§11.8)

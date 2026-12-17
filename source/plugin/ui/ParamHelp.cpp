@@ -167,7 +167,8 @@ juce::String describe (ParamId id)
         case ParamId::duckRelease:
             return "How quickly the layer comes back up after your melody.";
         case ParamId::duckMode:
-            return "How the layer makes room for your melody.";
+            return "Envelope turns the whole layer down while your melody plays; Spectral only the parts of its sound "
+                   "where your melody is.";
 
         // Performance
         case ParamId::morphAmount:

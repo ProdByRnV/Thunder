@@ -245,8 +245,7 @@ inline constexpr std::array<std::string_view, 6> kShapeTypeNames{"Pump",    "Swe
                                                                  "Ramp Up", "Ramp Down", "Chop"};
 static_assert (kShapeTypeNames.size() == enumIndex (ShapeType::Chop) + 1);
 
-// Spectral ducking arrives in v2.0; listed from the start so the list never
-// changes (PRD §9 rules). Until then it ducks like Envelope.
+// Duck's modes: the whole layer, or only where the melody is (PRD FR-DUCK-002).
 enum class DuckMode
 {
     Envelope,
