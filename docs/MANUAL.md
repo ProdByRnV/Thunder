@@ -79,13 +79,15 @@ Shifts the layer's pitch. [On]
 | Interval | The in-key interval added above or below each note. | Unison, 2nd … 7th, Octave [3rd] |
 | Direction | Whether the interval goes up or down. | Up, Down [Up] |
 | Semitones | A fixed shift. | −24 to +24 [0] |
-| Fine | Fine tuning. | ±100 cents [0] |
+| Fine | Fine tuning (Semitone mode). | ±100 cents [0] |
 | Preserve Formants | Keeps voices and acoustic sounds natural when the pitch goes up (less "chipmunk"). | [On] |
 | Pitch Mix | How much of the shifted sound the layer uses; the rest is unshifted. | 0–100% [100%] |
 
 **Interval mode** follows a single-note melody note by note, giving each note the interval that stays in your key: a 3rd above C in C minor is E♭, a 3rd above D is F. Chords get the one fixed shift that keeps the most notes in key. Each new note takes a moment (10–30 ms) to get its own interval.
 
 Shift and mode changes glide, so you can switch them while playing.
+
+**Pitch B** is a second voice for two-part harmonies, on the right of the panel. Switch it on with its checkbox; its controls work like the first voice's, and **Level** sets how loud it is next to the first voice (−24 to +12 dB [0 dB]). Together the two are as loud as one voice. It starts as an Interval of a 5th up, which fits over an octave and over chords. Preserve Formants and Pitch Mix apply to both voices. Pitch B uses about as much CPU as the first voice, and none while it is off.
 
 ### Time
 

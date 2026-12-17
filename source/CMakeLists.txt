@@ -68,6 +68,8 @@ target_sources(ThunderCore INTERFACE
     core/dsp/pitch/IntervalFollower.h
     core/dsp/pitch/PitchModule.cpp
     core/dsp/pitch/PitchModule.h
+    core/dsp/pitch/PitchVoice.cpp
+    core/dsp/pitch/PitchVoice.h
     core/dsp/shape/ShapeModule.cpp
     core/dsp/shape/ShapeModule.h
     core/dsp/space/FdnReverb.cpp
@@ -121,6 +123,7 @@ target_sources(ThunderCore INTERFACE
     core/params/ParamSnapshot.h
     core/params/ParamText.cpp
     core/params/ParamText.h
+    core/params/PitchVoices.h
     core/params/ShapeCurve.cpp
     core/params/ShapeCurve.h
     core/perform/PerformControls.cpp

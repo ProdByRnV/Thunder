@@ -47,6 +47,22 @@ juce::String describe (ParamId id)
             return "A fixed shift in semitones.";
         case ParamId::pitchFine:
             return "Fine tuning in cents.";
+        case ParamId::pitchBOn:
+            return "Adds a second pitch voice, for two-part harmonies.";
+        case ParamId::pitchBMode:
+            return "How the second voice is shifted: by whole octaves, by an in-key interval, or by a fixed amount.";
+        case ParamId::pitchBOctave:
+            return "How many octaves the second voice moves up or down.";
+        case ParamId::pitchBInterval:
+            return "The second voice's in-key interval above or below each note.";
+        case ParamId::pitchBDirection:
+            return "Whether the second voice's interval goes up or down.";
+        case ParamId::pitchBSemitones:
+            return "The second voice's fixed shift in semitones.";
+        case ParamId::pitchBFine:
+            return "The second voice's fine tuning in cents.";
+        case ParamId::pitchBLevel:
+            return "How loud the second voice is next to the first. Together they stay as loud as one.";
         case ParamId::pitchFormant:
             return "Keeps voices sounding natural when the pitch goes up.";
         case ParamId::pitchMix:

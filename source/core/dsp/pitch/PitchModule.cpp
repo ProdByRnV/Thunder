@@ -1,6 +1,7 @@
 #include "PitchModule.h"
 
 #include "core/music/KeyParams.h"
+#include "core/util/Crossfade.h"
 
 #include <algorithm>
 #include <cmath>
@@ -9,26 +10,6 @@ namespace thunder::dsp
 {
 
 using params::ParamId;
-using params::PitchMode;
-
-namespace
-{
-int octaveShift (params::PitchOctave octave) noexcept
-{
-    switch (octave)
-    {
-        case params::PitchOctave::Down2:
-            return -24;
-        case params::PitchOctave::Down1:
-            return -12;
-        case params::PitchOctave::Up1:
-            return 12;
-        case params::PitchOctave::Up2:
-            return 24;
-    }
-    return 12;
-}
-} // namespace
 
 PitchModule::PitchModule()
     : followsQuality (true)
@@ -47,64 +28,32 @@ void PitchModule::prepare (const PrepareSpec& spec)
 
     numChannels = std::clamp (spec.numChannels, 1, kMaxChannels);
 
-    const auto blockSamples = static_cast<int> (std::lround (spec.sampleRate * config.blockSeconds));
-    const auto intervalSamples = static_cast<int> (std::lround (spec.sampleRate * config.intervalSeconds));
-    stretch.configure (numChannels, blockSamples, intervalSamples, config.splitComputation);
+    voiceA.prepare (spec, numChannels, config);
+    voiceB.prepare (spec, numChannels, config);
+    latencySamples = voiceA.getLatencySamples();
 
-    latencySamples = stretch.inputLatency() + stretch.outputLatency();
-
-    for (auto& channel : input)
-        channel.assign (static_cast<std::size_t> (spec.maxBlockSize), 0.0f);
+    for (auto* buffers : {&input, &shiftedB})
+        for (auto& channel : *buffers)
+            channel.assign (static_cast<std::size_t> (spec.maxBlockSize), 0.0f);
 
     tracker.prepare (spec.sampleRate);
-    follower.prepare (spec.sampleRate);
     unshiftedDelay.prepare (numChannels, latencySamples);
 
-    shift.prepare (spec.sampleRate, kShiftGlideSeconds);
     mix.prepare (spec.sampleRate, util::kDefaultRampSeconds);
-    formantState = -1;
+    levelB.prepare (spec.sampleRate, util::kBypassFadeSeconds);
     reset();
 }
 
 void PitchModule::reset() noexcept
 {
-    stretch.reset();
+    voiceA.reset();
+    voiceB.reset();
     tracker.reset();
-    follower.reset();
     unshiftedDelay.reset();
     trackerActive = false;
     firstChunk = true;
-}
-
-float PitchModule::targetShift (const ProcessContext& context, PitchMode mode) const noexcept
-{
-    const auto& p = context.params;
-
-    switch (mode)
-    {
-        case PitchMode::Octave:
-            return static_cast<float> (octaveShift (p.getChoice<params::PitchOctave> (ParamId::pitchOctave)));
-
-        case PitchMode::Semitone:
-            return static_cast<float> (p.getInt (ParamId::pitchSemitones)) + p.get (ParamId::pitchFine) / 100.0f;
-
-        case PitchMode::Interval:
-            return static_cast<float> (intervalShift);
-    }
-
-    return 0.0f;
-}
-
-void PitchModule::applyFormants (bool preserve) noexcept
-{
-    const auto state = preserve ? 1 : 0;
-    if (state == formantState)
-        return;
-
-    // A formant factor of 1 with pitch compensation keeps the spectral envelope
-    // where it was while the harmonics move.
-    stretch.setFormantFactor (1.0f, preserve);
-    formantState = state;
+    bRunning = false;
+    bPriming = 0;
 }
 
 void PitchModule::process (juce::dsp::AudioBlock<float>& block, const ProcessContext& context) noexcept
@@ -118,7 +67,6 @@ void PitchModule::process (juce::dsp::AudioBlock<float>& block, const ProcessCon
 
     const auto& p = context.params;
     key = music::keyFromParams (p);
-    const auto mode = p.getChoice<PitchMode> (ParamId::pitchMode);
 
     // Signalsmith reads its input and writes its output separately.
     float* inputs[kMaxChannels] = {};
@@ -131,61 +79,93 @@ void PitchModule::process (juce::dsp::AudioBlock<float>& block, const ProcessCon
         inputs[ch] = input[index].data();
     }
 
-    // Interval mode follows the melody. The tracker starts fresh each time the
-    // mode is entered; until it finds a note, the fixed shift applies.
-    if (mode == PitchMode::Interval)
+    const auto mixTarget = std::clamp (p.get (ParamId::pitchMix) / 100.0f, 0.0f, 1.0f);
+    if (firstChunk)
+        mix.snapTo (mixTarget);
+    else
+        mix.setTarget (mixTarget);
+    updateVoiceB (p, numSamples);
+    firstChunk = false;
+
+    // The tracker starts fresh each time a voice needs it again.
+    if (voiceA.isInIntervalMode (p) || (bRunning && voiceB.isInIntervalMode (p)))
     {
         if (!trackerActive)
         {
             tracker.reset();
-            follower.reset();
             trackerActive = true;
         }
-
         tracker.process (inputs, numChannels, numSamples);
-        intervalShift =
-            follower.update (tracker.getEstimate(), key, p.getChoice<params::PitchInterval> (ParamId::pitchInterval),
-                             p.getChoice<params::PitchDirection> (ParamId::pitchDirection), numSamples);
     }
     else
     {
         trackerActive = false;
     }
 
-    // The shift glides per chunk: Signalsmith applies it per analysis hop anyway.
-    const auto target = targetShift (context, mode);
-    const auto mixTarget = std::clamp (p.get (ParamId::pitchMix) / 100.0f, 0.0f, 1.0f);
+    voiceA.process (inputs, outputs, numSamples, p, key, tracker.getEstimate());
+
+    if (bRunning)
+    {
+        float* shifted[kMaxChannels] = {shiftedB[0].data(), shiftedB[1].data()};
+        voiceB.process (inputs, shifted, numSamples, p, key, tracker.getEstimate());
+        addVoiceB (block, numSamples);
+    }
+
+    mixWithUnshifted (block, numSamples);
+}
+
+// Switches B on and off without a click, and sets its level.
+void PitchModule::updateVoiceB (const params::ParamSnapshot& p, int numSamples) noexcept
+{
+    const auto on = p.isOn (ParamId::pitchBOn);
+    const auto level = juce::Decibels::decibelsToGain (p.get (ParamId::pitchBLevel), -200.0f);
 
     if (firstChunk)
     {
-        shift.snapTo (target);
-        mix.snapTo (mixTarget);
-        firstChunk = false;
+        // Both voices start together: whoever reset the module waits for its latency.
+        bRunning = on;
+        bPriming = 0;
+        levelB.snapTo (on ? level : 0.0f);
+        return;
     }
-    else
+
+    if (on && !bRunning)
     {
-        shift.setTarget (target);
-        mix.setTarget (mixTarget);
+        voiceB.reset();
+        bRunning = true;
+        bPriming = latencySamples;
     }
-
-    const auto newShift = shift.skip (numSamples);
-    if (!juce::exactlyEqual (newShift, appliedShift))
+    else if (bPriming > 0)
     {
-        stretch.setTransposeSemitones (newShift);
-        appliedShift = newShift;
+        bPriming -= numSamples;
     }
 
-    // Formants are preserved on upward shifts only. Signalsmith's spectral
-    // envelope is nearly empty below the input's fundamental, so preserving it on
-    // a downward shift removes much of the new, lower fundamental (1–22 dB in
-    // tests/measure/PitchModesMeasure.cpp): the low end a downward layer is for.
-    // Upward is where shifting sounds "chipmunky" (PRD FR-PITCH-006). Switching
-    // at 0 is seamless: there the compensation does nothing either way.
-    applyFormants (p.isOn (ParamId::pitchFormant) && appliedShift > 0.0f);
+    levelB.setTarget (on && bPriming <= 0 ? level : 0.0f);
 
-    stretch.process (inputs, numSamples, outputs, numSamples);
+    // Off and faded out, or switched off before it was ever heard.
+    if (!on && !levelB.isSmoothing() && levelB.current() <= 0.0f)
+    {
+        bRunning = false;
+        bPriming = 0;
+    }
+}
 
-    mixWithUnshifted (block, numSamples);
+void PitchModule::addVoiceB (juce::dsp::AudioBlock<float>& block, int numSamples) noexcept
+{
+    if (!levelB.isSmoothing() && levelB.current() <= 0.0f)
+        return; // still getting ready
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        // Two different notes add up in power: together they stay as loud as one.
+        const auto b = levelB.next();
+        const auto a = 1.0f / std::sqrt (1.0f + b * b);
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            auto* out = block.getChannelPointer (static_cast<std::size_t> (ch));
+            out[i] = a * (out[i] + b * shiftedB[static_cast<std::size_t> (ch)][static_cast<std::size_t> (i)]);
+        }
+    }
 }
 
 void PitchModule::mixWithUnshifted (juce::dsp::AudioBlock<float>& block, int numSamples) noexcept

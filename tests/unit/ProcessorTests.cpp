@@ -57,7 +57,7 @@ TEST_CASE ("The processor exposes every parameter from the table", "[unit][plugi
     // Hosts list them in the table's order: a group for each module, then the
     // groups with what v2.0 added.
     CHECK (processor.getParameterTree().getSubgroups (false).size() ==
-           static_cast<int> (params::kGroupDefs.size()) + 1);
+           static_cast<int> (params::kGroupDefs.size()) + 2); // Pitch and Shape
     for (std::size_t i = 0; i < params::kNumParams; ++i)
     {
         const auto* p =

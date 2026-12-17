@@ -83,6 +83,11 @@ TEST_CASE ("Block-processing benchmark", "[.][measure][benchmark]")
     auto spectral = everything;
     spectral.set (ParamId::duckMode, static_cast<float> (params::enumIndex (params::DuckMode::Spectral)));
 
+    auto harmony = defaults;
+    harmony.set (ParamId::pitchBOn, 1.0f);
+    auto everythingAndB = everything;
+    everythingAndB.set (ParamId::pitchBOn, 1.0f);
+
     struct Case
     {
         const char* name;
@@ -93,7 +98,11 @@ TEST_CASE ("Block-processing benchmark", "[.][measure][benchmark]")
                           {"Defaults, Standard", &defaults, params::Quality::Standard},
                           {"Defaults, High", &defaults, params::Quality::High},
                           {"Every module on, Standard", &everything, params::Quality::Standard},
-                          {"Every module on, Duck Spectral", &spectral, params::Quality::Standard}};
+                          {"Every module on, Duck Spectral", &spectral, params::Quality::Standard},
+                          {"Defaults + Pitch B, Eco", &harmony, params::Quality::Eco},
+                          {"Defaults + Pitch B, Standard", &harmony, params::Quality::Standard},
+                          {"Defaults + Pitch B, High", &harmony, params::Quality::High},
+                          {"Every module on + Pitch B", &everythingAndB, params::Quality::Standard}};
 
     juce::String table;
     table << "| Case (48 kHz, 256 samples, one core) | Average | Slowest block |\n|---|---|---|\n";

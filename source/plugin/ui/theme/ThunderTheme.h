@@ -275,8 +275,9 @@ inline constexpr int toneCurveWidth = 380; // Tone's mini filter curve
 inline constexpr int toneCurveHeight = 80;
 inline constexpr int emptyBolt = 48;
 
-// Module panels (§11.4, §11.8)
-inline constexpr int chipWidth = 96; // Static's target chips
+// Module panels (§11.1, §11.4, §11.8)
+inline constexpr int pitchDirectionSegment = 64; // Up | Down, between a voice's knobs
+inline constexpr int chipWidth = 96;             // Static's target chips
 inline constexpr int chipGap = 8;
 inline constexpr int shapeThumbWidth = 48; // Shape's picker: one thumbnail per shape
 inline constexpr int shapeThumbHeight = 32;

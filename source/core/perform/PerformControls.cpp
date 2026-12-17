@@ -1,5 +1,6 @@
 #include "PerformControls.h"
 
+#include "core/params/PitchVoices.h"
 #include "core/util/Rng.h"
 
 #include <algorithm>
@@ -9,8 +10,8 @@ namespace thunder::perform
 {
 
 using params::Kind;
-using params::ParamId;
 using params::paramDef;
+using params::ParamId;
 
 // ---- Travel ---------------------------------------------------------------------------------------------------------
 
@@ -25,8 +26,8 @@ float toTravel (const params::ParamDef& def, float value) noexcept
 float fromTravel (const params::ParamDef& def, float travel) noexcept
 {
     const auto t = std::clamp (travel, 0.0f, 1.0f);
-    auto value = def.taper == params::Taper::Log ? def.min * std::pow (def.max / def.min, t)
-                                                 : def.min + (def.max - def.min) * t;
+    auto value =
+        def.taper == params::Taper::Log ? def.min * std::pow (def.max / def.min, t) : def.min + (def.max - def.min) * t;
     if (def.kind != Kind::Float)
         value = std::round (value);
     return std::clamp (value, def.min, def.max);
@@ -62,37 +63,37 @@ float lerp (float a, float b, float t) noexcept
     return a + (b - a) * t;
 }
 
-// Pitch an octave below where it is now, as Pitch's own controls: Octave and
+// A pitch voice an octave below where it is now, as Pitch's own controls: Octave and
 // Semitone modes become a semitone shift 12 lower (Pitch's range allowing);
 // an in-key interval up becomes its complement down (a 3rd up → a 6th down),
 // still in key; an interval down goes to the octave below.
-void diveAnOctave (params::ParamSnapshot& values, float amount) noexcept
+void diveAnOctave (params::ParamSnapshot& values, const params::PitchVoiceIds& voice, float amount) noexcept
 {
-    const auto mode = values.getChoice<params::PitchMode> (ParamId::pitchMode);
+    const auto mode = values.getChoice<params::PitchMode> (voice.mode);
     if (mode == params::PitchMode::Interval)
     {
         if (amount < 0.5f) // a choice changes halfway; Pitch glides the shift
             return;
-        const auto interval = values.getInt (ParamId::pitchInterval);
+        const auto interval = values.getInt (voice.interval);
         const auto octave = static_cast<int> (params::enumIndex (params::PitchInterval::Octave));
-        const auto up = values.getChoice<params::PitchDirection> (ParamId::pitchDirection) == params::PitchDirection::Up;
-        values.set (ParamId::pitchInterval, static_cast<float> (up ? octave - interval : octave));
-        values.set (ParamId::pitchDirection, static_cast<float> (params::enumIndex (params::PitchDirection::Down)));
+        const auto up = values.getChoice<params::PitchDirection> (voice.direction) == params::PitchDirection::Up;
+        values.set (voice.interval, static_cast<float> (up ? octave - interval : octave));
+        values.set (voice.direction, static_cast<float> (params::enumIndex (params::PitchDirection::Down)));
         return;
     }
 
-    float now = values.get (ParamId::pitchSemitones);
+    float now = values.get (voice.semitones);
     if (mode == params::PitchMode::Octave)
     {
         static constexpr std::array<float, 4> kOctaveSemitones{-24.0f, -12.0f, 12.0f, 24.0f};
-        now = kOctaveSemitones[static_cast<std::size_t> (std::clamp (values.getInt (ParamId::pitchOctave), 0, 3))];
-        values.set (ParamId::pitchFine, 0.0f); // octaves are exact; a Fine left from Semitone mode mustn't detune
+        now = kOctaveSemitones[static_cast<std::size_t> (std::clamp (values.getInt (voice.octave), 0, 3))];
+        values.set (voice.fine, 0.0f); // octaves are exact; a Fine left from Semitone mode mustn't detune
     }
 
-    const auto& def = paramDef (ParamId::pitchSemitones);
+    const auto& def = paramDef (voice.semitones);
     const auto target = std::max (def.min, now - 12.0f);
-    values.set (ParamId::pitchMode, static_cast<float> (params::enumIndex (params::PitchMode::Semitone)));
-    values.set (ParamId::pitchSemitones, std::clamp (std::round (lerp (now, target, amount)), def.min, def.max));
+    values.set (voice.mode, static_cast<float> (params::enumIndex (params::PitchMode::Semitone)));
+    values.set (voice.semitones, std::clamp (std::round (lerp (now, target, amount)), def.min, def.max));
 }
 } // namespace
 
@@ -102,7 +103,8 @@ void applyThunderclap (params::ParamSnapshot& values, float amount) noexcept
     if (t <= 0.0f)
         return;
 
-    diveAnOctave (values, t);
+    diveAnOctave (values, params::kPitchVoiceA, t);
+    diveAnOctave (values, params::kPitchVoiceB, t);
 
     const auto mix = values.get (ParamId::spaceMix);
     const auto decay = values.get (ParamId::spaceDecay);

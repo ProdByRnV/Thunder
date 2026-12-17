@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/params/PitchVoices.h"
 #include "plugin/ui/ParamUi.h"
 #include "plugin/ui/components/Buttons.h"
 #include "plugin/ui/components/Controls.h"
@@ -85,25 +86,39 @@ private:
     ParameterWatcher onWatcher;
 };
 
+// UI.md §11.1: the first voice on the left, Pitch B on the right, each with its
+// mode and that mode's controls. Pitch B's are dimmed while it is off.
 class PitchPanel final : public ModulePanel
 {
 public:
     explicit PitchPanel (juce::AudioProcessorValueTreeState& apvts);
 
-private:
-    void layoutBody (juce::Rectangle<int> area) override;
-    void showControlsForMode (int mode);
+    void paint (juce::Graphics& g) override;
 
-    SegmentedControl& mode;
-    ThunderKnob& octave;
-    ThunderKnob& interval;
-    SegmentedControl& direction;
-    ThunderKnob& semitones;
-    ThunderKnob& fine;
+private:
+    // The controls that set one voice's shift.
+    struct Voice
+    {
+        SegmentedControl& mode;
+        ThunderKnob& octave;
+        ThunderKnob& interval;
+        SegmentedControl& direction;
+        ThunderKnob& semitones;
+        ThunderKnob& fine;
+    };
+
+    Voice addVoice (const params::PitchVoiceIds& ids);
+    void layoutBody (juce::Rectangle<int> area) override;
+    static void showControlsForMode (const Voice& voice, int mode);
+    static void layoutVoice (const Voice& voice, ThunderKnob& last, juce::Rectangle<int> row);
+
+    Voice a, b;
     ThunderKnob& mix;
+    ThunderKnob& levelB;
+    ParamCheckbox& bOn;
     ParamCheckbox& formants;
-    int currentMode = 0;
-    ParameterWatcher modeWatcher;
+    ParameterWatcher modeWatcher, modeBWatcher, bOnWatcher;
+    int dividerX = 0; // between the two voices, in the panel
 };
 
 // UI.md §11.2. (Reverse, `timeReverse`, is optional and not part of v1.0.)

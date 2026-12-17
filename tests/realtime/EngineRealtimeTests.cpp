@@ -146,6 +146,13 @@ TEST_CASE ("Switching pitch modes, formants and Pitch Mix does not allocate or b
                 snapshot.set (ParamId::pitchFormant, (phase % 2) == 0 ? 1.0f : 0.0f);
                 snapshot.set (ParamId::pitchMix, static_cast<float> ((phase * 37) % 101));
 
+                // Pitch B in every mode, switched on and off at other times.
+                const auto phaseB = static_cast<int> (chunk / 27);
+                snapshot.set (ParamId::pitchBOn, (chunk / 45) % 2 == 0 ? 1.0f : 0.0f);
+                test::setChoice (snapshot, ParamId::pitchBMode, static_cast<params::PitchMode> (phaseB % 3));
+                test::setChoice (snapshot, ParamId::pitchBInterval, static_cast<params::PitchInterval> (phaseB % 8));
+                snapshot.set (ParamId::pitchBLevel, static_cast<float> (phaseB % 37) - 24.0f);
+
                 pitch.process (block, ProcessContext{transport, snapshot});
             }
             pitch.reset();

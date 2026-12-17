@@ -153,6 +153,17 @@ TEST_CASE ("Editor snapshot of the module panels' live displays", "[.][editorsho
         save (e, juce::String ("display-") + name, 1.0f);
     }
 
+    // Pitch with both voices, and with the second off.
+    e.selectModule (0);
+    save (e, "pitch-b-off", 1.0f);
+    apvts.getParameter ("pitchBOn")->setValueNotifyingHost (1.0f);
+    save (e, "pitch-b", 1.0f);
+    for (const auto* id : {"pitchMode", "pitchBMode"})
+        apvts.getParameter (id)->setValueNotifyingHost (apvts.getParameter (id)->convertTo0to1 (2.0f));
+    save (e, "pitch-b-semitone", 1.0f);
+    for (const auto* id : {"pitchMode", "pitchBMode", "pitchBOn"})
+        apvts.getParameter (id)->setValueNotifyingHost (apvts.getParameter (id)->getDefaultValue());
+
     // A drawn shape, with the pointer on one of its points.
     e.selectModule (7);
     processor.setShapeCurve (params::ShapeCurve::from (params::ShapeType::Swell));

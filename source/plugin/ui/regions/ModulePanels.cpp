@@ -204,49 +204,84 @@ void ModulePanel::resized()
 
 PitchPanel::PitchPanel (juce::AudioProcessorValueTreeState& state)
     : ModulePanel (state, "Pitch", ParamId::pitchOn)
-    , mode (addSegmented (ParamId::pitchMode))
-    , octave (addKnob (ParamId::pitchOctave, "Octave"))
-    , interval (addKnob (ParamId::pitchInterval, "Interval"))
-    , direction (addSegmented (ParamId::pitchDirection))
-    , semitones (addKnob (ParamId::pitchSemitones, "Semitones"))
-    , fine (addKnob (ParamId::pitchFine, "Fine"))
+    , a (addVoice (params::kPitchVoiceA))
+    , b (addVoice (params::kPitchVoiceB))
     , mix (addKnob (ParamId::pitchMix, "Mix"))
+    , levelB (addKnob (ParamId::pitchBLevel, "Level"))
+    , bOn (addCheckbox (ParamId::pitchBOn, "Pitch B"))
     , formants (addCheckbox (ParamId::pitchFormant, "Preserve formants"))
-    , modeWatcher (state, ParamId::pitchMode, [this] (float m) { showControlsForMode (juce::roundToInt (m)); })
+    , modeWatcher (state, ParamId::pitchMode, [this] (float m) { showControlsForMode (a, juce::roundToInt (m)); })
+    , modeBWatcher (state, ParamId::pitchBMode, [this] (float m) { showControlsForMode (b, juce::roundToInt (m)); })
+    , bOnWatcher (state, ParamId::pitchBOn,
+                  [this] (float on)
+                  {
+                      const auto alpha = on >= 0.5f ? 1.0f : opacity::disabledBody;
+                      for (auto* c : std::initializer_list<juce::Component*>{
+                               &b.mode, &b.octave, &b.interval, &b.direction, &b.semitones, &b.fine, &levelB})
+                          c->setAlpha (alpha);
+                  })
 {
 }
 
-void PitchPanel::showControlsForMode (int m)
+PitchPanel::Voice PitchPanel::addVoice (const params::PitchVoiceIds& ids)
 {
-    currentMode = m;
-    const auto modeIs = [m] (params::PitchMode pm) { return m == static_cast<int> (params::enumIndex (pm)); };
-    octave.setVisible (modeIs (params::PitchMode::Octave));
-    interval.setVisible (modeIs (params::PitchMode::Interval));
-    direction.setVisible (modeIs (params::PitchMode::Interval));
-    semitones.setVisible (modeIs (params::PitchMode::Semitone));
-    resized();
+    return {addSegmented (ids.mode),      addKnob (ids.octave, "Octave"),       addKnob (ids.interval, "Interval"),
+            addSegmented (ids.direction), addKnob (ids.semitones, "Semitones"), addKnob (ids.fine, "Fine")};
+}
+
+void PitchPanel::showControlsForMode (const Voice& voice, int mode)
+{
+    const auto modeIs = [mode] (params::PitchMode m) { return mode == static_cast<int> (params::enumIndex (m)); };
+    voice.octave.setVisible (modeIs (params::PitchMode::Octave));
+    voice.interval.setVisible (modeIs (params::PitchMode::Interval));
+    voice.direction.setVisible (modeIs (params::PitchMode::Interval));
+    voice.semitones.setVisible (modeIs (params::PitchMode::Semitone));
+    voice.fine.setVisible (modeIs (params::PitchMode::Semitone)); // octaves and intervals are exact
+}
+
+// The shift, then what belongs to it (Direction or Fine), then the voice's last knob.
+void PitchPanel::layoutVoice (const Voice& voice, ThunderKnob& last, juce::Rectangle<int> row)
+{
+    const auto s = ThunderKnob::Size::medium;
+    const auto knobWidth = ThunderKnob::preferredBounds (s).getWidth();
+    const auto first = row.removeFromLeft (knobWidth);
+    for (auto* knob : {&voice.octave, &voice.interval, &voice.semitones})
+        knob->setBounds (knobIn (first, s));
+    last.setBounds (knobIn (row.removeFromRight (knobWidth), s));
+    voice.direction.setBounds (row.withSizeKeepingCentre (2 * size::pitchDirectionSegment, size::controlHeight));
+    voice.fine.setBounds (knobIn (row, s));
+}
+
+void PitchPanel::paint (juce::Graphics& g)
+{
+    ModulePanel::paint (g);
+    g.setColour (colour::borderSubtle);
+    g.fillRect (juce::Rectangle<float> (static_cast<float> (dividerX), static_cast<float> (body.getY()), border::width,
+                                        static_cast<float> (body.getHeight()))
+                    .reduced (0.0f, static_cast<float> (space::s1)));
 }
 
 void PitchPanel::layoutBody (juce::Rectangle<int> area)
 {
-    auto row1 = area.removeFromTop (size::controlHeight);
-    mode.setBounds (row1.withWidth (mode.getNumSegments() * size::segmentedSegment));
-    area.removeFromTop (space::s3);
+    // Two halves, a voice each, with a line between them.
+    auto left = area.removeFromLeft ((area.getWidth() - size::moduleGutter) / 2);
+    auto right = area.withTrimmedLeft (size::moduleGutter);
+    dividerX = body.getX() + left.getRight() + size::moduleGutter / 2;
 
-    const auto s = ThunderKnob::Size::medium;
-    auto row2 = area.removeFromTop (knobHeight (s));
-    const auto isInterval = currentMode == static_cast<int> (params::enumIndex (params::PitchMode::Interval));
+    auto row = left.removeFromTop (size::controlHeight);
+    a.mode.setBounds (row.withWidth (a.mode.getNumSegments() * size::segmentedSegment));
+    row = right.removeFromTop (size::controlHeight);
+    b.mode.setBounds (row.removeFromRight (b.mode.getNumSegments() * size::segmentedSegment));
+    bOn.setBounds (row.withTrimmedRight (space::s2));
 
-    // The first knob depends on the mode; Interval also has Direction.
-    for (auto* first : {&octave, &interval, &semitones})
-        first->setBounds (knobIn (cell (row2, 0), s));
+    left.removeFromTop (space::s3);
+    right.removeFromTop (space::s3);
+    const auto height = knobHeight (ThunderKnob::Size::medium);
+    layoutVoice (a, mix, left.removeFromTop (height));
+    layoutVoice (b, levelB, right.removeFromTop (height));
 
-    direction.setBounds (cell (row2, 1).withSizeKeepingCentre (2 * size::segmentedSegment, size::controlHeight));
-    fine.setBounds (knobIn (cell (row2, isInterval ? 2 : 1), s));
-    mix.setBounds (knobIn (cell (row2, isInterval ? 3 : 2), s));
-
-    area.removeFromTop (space::s3);
-    formants.setBounds (area.removeFromTop (size::controlHeight).withWidth (size::checkboxRowWidth));
+    left.removeFromTop (space::s3);
+    formants.setBounds (left.removeFromTop (size::controlHeight).withWidth (size::checkboxRowWidth));
 }
 
 // ---- Time (§11.2)
@@ -616,7 +651,6 @@ ShapePanel::ShapePanel (juce::AudioProcessorValueTreeState& state, const VisualM
     picker.setOptionPainter ([this] (juce::Graphics& g, int tile, juce::Rectangle<float> area, juce::Colour ink)
                              { paintTile (g, tile, area, ink); });
     body.addAndMakeVisible (picker);
-    picker.toBack(); // first in the keyboard order
     body.addChildComponent (display);
     body.addChildComponent (drawing);
 

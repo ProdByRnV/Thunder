@@ -196,6 +196,14 @@ enum class ParamId : int
     riserGo,
     variationAmount,
     // ---- v2.0: after everything in v1.0 ----
+    pitchBOn, // Pitch (§9.3)
+    pitchBMode,
+    pitchBOctave,
+    pitchBInterval,
+    pitchBDirection,
+    pitchBSemitones,
+    pitchBFine,
+    pitchBLevel,
     shapeCustom, // Shape (§9.10)
 };
 
@@ -401,6 +409,16 @@ inline constexpr std::array<ParamDef, kNumParams> kParamDefs {{
     detail::v1_0 (detail::floatParam  (ParamId::variationAmount, "variationAmount", "Variation",      Group::Perform, 0.0f, 100.0f, 0.0f, Unit::Percent)),
 
     // ==== v2.0: after everything in v1.0, in group order again =======================================================
+
+    // ---- Pitch (§9.3) ----------------------------------------------------------------------------------------------
+    detail::v2_0 (detail::boolParam   (ParamId::pitchBOn,        "pitchBOn",        "Pitch B On",        Group::Pitch, false)),
+    detail::v2_0 (detail::choiceParam (ParamId::pitchBMode,      "pitchBMode",      "Pitch B Mode",      Group::Pitch, kPitchModeNames, PitchMode::Interval)),
+    detail::v2_0 (detail::choiceParam (ParamId::pitchBOctave,    "pitchBOctave",    "Pitch B Octave",    Group::Pitch, kPitchOctaveNames, PitchOctave::Up1)),
+    detail::v2_0 (detail::choiceParam (ParamId::pitchBInterval,  "pitchBInterval",  "Pitch B Interval",  Group::Pitch, kPitchIntervalNames, PitchInterval::Fifth)),
+    detail::v2_0 (detail::choiceParam (ParamId::pitchBDirection, "pitchBDirection", "Pitch B Direction", Group::Pitch, kPitchDirectionNames, PitchDirection::Up)),
+    detail::v2_0 (detail::intParam    (ParamId::pitchBSemitones, "pitchBSemitones", "Pitch B Semitones", Group::Pitch, -24, 24, 0, Unit::Semitones)),
+    detail::v2_0 (detail::floatParam  (ParamId::pitchBFine,      "pitchBFine",      "Pitch B Fine",      Group::Pitch, -100.0f, 100.0f, 0.0f, Unit::Cents)),
+    detail::v2_0 (detail::floatParam  (ParamId::pitchBLevel,     "pitchBLevel",     "Pitch B Level",     Group::Pitch, -24.0f, 12.0f, 0.0f, Unit::Decibels)),
 
     // ---- Shape (§9.10) ---------------------------------------------------------------------------------------------
     detail::v2_0 (detail::boolParam   (ParamId::shapeCustom, "shapeCustom", "Shape Custom", Group::Shape, false)),

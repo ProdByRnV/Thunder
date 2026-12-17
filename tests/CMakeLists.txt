@@ -52,6 +52,7 @@ target_sources(ThunderTests PRIVATE
     unit/ParamTests.cpp
     unit/PresetLibraryTests.cpp
     unit/PresetTests.cpp
+    unit/PitchBTests.cpp
     unit/PitchModuleTests.cpp
     unit/PitchTrackerTests.cpp
     unit/ProcessorTests.cpp

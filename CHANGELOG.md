@@ -13,6 +13,8 @@ Each release's notes on GitHub are taken from its section below.
   - The same melody, **seed**, Intensity and locks always give the same layers, so you can copy a seed and come back to it.
   - **Undo** and **Redo** go back through the layers you made and applied. All of it is saved with your project.
 - **Duck** has a second mode, **Spectral**: it turns the layer down only at the frequencies where your melody is strongest, so the rest of the layer stays audible. A display shows where. Envelope, which turns the whole layer down, works as before.
+- **Pitch B**, a second pitch voice, for two-part harmonies. Switch it on in the Pitch panel and give it its own mode and shift: a 5th above in your key to start with, or any octave, interval or fixed shift. **Level** sets it against the first voice; together they are as loud as one. Pitch B uses about as much CPU as the first voice, and none while it is off.
+  - In the Pitch panel, **Fine** now shows only in Semitone mode, the only mode it changes.
 - **Shape** can play a shape you draw. Choose **Custom**, the last tile, and draw one cycle right in the panel:
   - Click to add a point and drag it, double-click to remove it. Points snap to sixteenths of the cycle; hold Shift to place them freely. Drag the ring on a line to bend it.
   - Right-click to start from one of the built-in shapes, or to undo.

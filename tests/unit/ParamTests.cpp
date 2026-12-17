@@ -42,7 +42,9 @@ TEST_CASE ("The parameter table holds every parameter, each with its release", "
 {
     // v0.5's 39, v1.0's 36 and v2.0's (PRD §9.3–§9.11, §9.14). `timeReverse` stays
     // reserved and `quality`/`keyAutoDetect` aren't host parameters (DEC-050).
-    const std::array<std::string_view, 1> v2_0{"shapeCustom"};
+    const std::array<std::string_view, 9> v2_0{"pitchBOn",       "pitchBMode",      "pitchBOctave",
+                                               "pitchBInterval", "pitchBDirection", "pitchBSemitones",
+                                               "pitchBFine",     "pitchBLevel",     "shapeCustom"};
     CHECK (kNumParams == 75u + v2_0.size());
 
     // v1.0's keep their places: what comes later goes behind them.
@@ -110,7 +112,7 @@ TEST_CASE ("Parameter defaults follow the PRD", "[unit][params]")
 
     // v1.0's modules arrive switched off, so older sounds don't change.
     for (const auto id : {ParamId::timeOn, ParamId::staticOn, ParamId::autopanOn, ParamId::shapeOn, ParamId::duckOn,
-                          ParamId::grainSync, ParamId::grainFreeze, ParamId::shapeCustom})
+                          ParamId::grainSync, ParamId::grainFreeze, ParamId::shapeCustom, ParamId::pitchBOn})
         CHECK_FALSE (defaults.isOn (id));
     CHECK (defaults.isOn (ParamId::grainScaleLock));
     CHECK (defaults.getChoice<HalftimeSpeed> (ParamId::halftimeSpeed) == HalftimeSpeed::Half);

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "IntervalFollower.h"
+#include "PitchVoice.h"
 
 #include "core/engine/Module.h"
 #include "core/music/PitchTracker.h"
@@ -8,23 +8,11 @@
 #include "core/util/LatencyDelay.h"
 #include "core/util/Smoother.h"
 
-#include <signalsmith-stretch/signalsmith-stretch.h>
-
 #include <array>
 #include <vector>
 
 namespace thunder::dsp
 {
-
-// Block and hop sizes for the pitch engine (Signalsmith Stretch). Longer blocks
-// resolve low notes better but add latency: the engine's latency is about one
-// block (PRD DEC-016, ROADMAP T-0.1-11).
-struct PitchEngineConfig
-{
-    double blockSeconds = 0.08;
-    double intervalSeconds = 0.01;
-    bool splitComputation = false; // spreads the FFT work across calls; adds one interval of latency
-};
 
 // Standard quality, chosen by measurement (tests/measure/PitchConfigMeasure.cpp):
 // an 80 ms block keeps the latency at 80 ms, under the 100 ms target (PRD
@@ -75,10 +63,18 @@ constexpr PitchEngineConfig pitchConfigFor (params::Quality quality) noexcept
 //
 // Preserve Formants keeps the voice's spectral envelope where it was, so large
 // upward shifts don't sound "chipmunky" (Signalsmith's formant compensation).
-// It applies to upward shifts only; see process() for why.
+// It applies to upward shifts only; see PitchVoice::process() for why.
 //
-// Pitch Mix blends the shifted signal with the unshifted input (delayed by the
-// same latency, so the two line up), with an equal-power law.
+// Pitch B (PRD FR-PITCH-009, DEC-077) adds a second voice with a mode and a
+// shift of its own, for two-part harmonies. Both voices hear the same input
+// and notes and have the same latency. Level sets B against the first voice;
+// the two together stay as loud as one, so adding a voice doesn't change how
+// hard the rest of the chain is driven. Off, B costs nothing. Switched on, it
+// first runs unheard for its latency (a fresh engine is silent until its input
+// comes through), then fades in.
+//
+// Pitch Mix blends the shifted signal (both voices) with the unshifted input
+// (delayed by the same latency, so they line up), with an equal-power law.
 class PitchModule final : public Module
 {
 public:
@@ -100,52 +96,53 @@ public:
 
     // Shift changes (automation, new notes, mode changes) glide over this time
     // (PRD FR-PITCH-010: ~10–20 ms).
-    static constexpr double kShiftGlideSeconds = 0.015;
+    static constexpr double kShiftGlideSeconds = PitchVoice::kShiftGlideSeconds;
 
     // The shift currently applied, in semitones (after gliding).
-    float getCurrentShift() const noexcept { return appliedShift; }
+    float getCurrentShift() const noexcept { return voiceA.getCurrentShift(); }
 
     // The shift the module is gliding towards.
-    float getTargetShift() const noexcept { return shift.target(); }
+    float getTargetShift() const noexcept { return voiceA.getTargetShift(); }
+
+    // Pitch B, and whether it runs now (heard, or getting ready to be).
+    const PitchVoice& getVoiceB() const noexcept { return voiceB; }
+    bool isVoiceBRunning() const noexcept { return bRunning; }
 
     // The key set by Key Root and Scale, read every chunk.
     const music::Key& getKey() const noexcept { return key; }
 
     // Interval mode: whether a melody note is being followed (otherwise the
     // fixed fallback shift is in use).
-    bool isTrackingNote() const noexcept { return trackerActive && follower.isTracking(); }
+    bool isTrackingNote() const noexcept { return voiceA.isTrackingNote(); }
 
 private:
     static constexpr int kMaxChannels = 2;
 
-    float targetShift (const ProcessContext& context, params::PitchMode mode) const noexcept;
-    void applyFormants (bool preserve) noexcept;
+    void updateVoiceB (const params::ParamSnapshot& p, int numSamples) noexcept;
+    void addVoiceB (juce::dsp::AudioBlock<float>& block, int numSamples) noexcept;
     void mixWithUnshifted (juce::dsp::AudioBlock<float>& block, int numSamples) noexcept;
 
     PitchEngineConfig config;
     bool followsQuality = false;
 
-    // Seeded so the engine never asks the OS for entropy. (Its randomness is only
-    // used when time-stretching, which Thunder doesn't do; pitch output is
-    // deterministic either way.)
-    signalsmith::stretch::SignalsmithStretch<float> stretch{0L};
+    PitchVoice voiceA{params::kPitchVoiceA};
+    PitchVoice voiceB{params::kPitchVoiceB};
 
     std::array<std::vector<float>, kMaxChannels> input;
+    std::array<std::vector<float>, kMaxChannels> shiftedB;
     int numChannels = kMaxChannels;
     int latencySamples = 0;
 
-    util::LinearSmoother shift;
-    float appliedShift = 0.0f;
     music::Key key;
     bool firstChunk = true;
 
-    // Interval mode. The tracker only runs in Interval mode.
+    // Only runs while a voice is in Interval mode.
     music::PitchTracker tracker;
-    IntervalFollower follower;
     bool trackerActive = false;
-    int intervalShift = 0; // the follower's latest decision
 
-    int formantState = -1; // -1 = not set yet, 0 = off, 1 = on
+    util::LinearSmoother levelB; // linear gain, 0 while B is off
+    bool bRunning = false;
+    int bPriming = 0; // samples B still runs unheard after it was switched on
 
     // Pitch Mix: the unshifted input, delayed to line up with the shifted signal.
     util::LatencyDelay unshiftedDelay;
