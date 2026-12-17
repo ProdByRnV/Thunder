@@ -96,10 +96,14 @@ target_sources(ThunderCore INTERFACE
     core/generation/Features.h
     core/generation/Generator.cpp
     core/generation/Generator.h
+    core/generation/History.cpp
+    core/generation/History.h
     core/generation/RuleSet.cpp
     core/generation/RuleSet.h
     core/generation/SourceLoop.cpp
     core/generation/SourceLoop.h
+    core/generation/Workbench.cpp
+    core/generation/Workbench.h
     core/host/MusicalClock.cpp
     core/host/MusicalClock.h
     core/host/TransportState.cpp
@@ -186,6 +190,8 @@ target_sources(ThunderPluginCode INTERFACE
     plugin/ui/ParamUi.h
     plugin/ui/components/Buttons.cpp
     plugin/ui/components/Buttons.h
+    plugin/ui/components/CandidateCard.cpp
+    plugin/ui/components/CandidateCard.h
     plugin/ui/components/CaptureWidget.cpp
     plugin/ui/components/CaptureWidget.h
     plugin/ui/components/Meters.cpp
@@ -211,6 +217,8 @@ target_sources(ThunderPluginCode INTERFACE
     plugin/ui/overlays/SettingsPanel.h
     plugin/ui/regions/ChainRail.cpp
     plugin/ui/regions/ChainRail.h
+    plugin/ui/regions/GeneratePanel.cpp
+    plugin/ui/regions/GeneratePanel.h
     plugin/ui/regions/ModulePanels.cpp
     plugin/ui/regions/ModulePanels.h
     plugin/ui/regions/OutputPanel.cpp

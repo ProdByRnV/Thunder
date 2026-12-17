@@ -16,6 +16,7 @@ Thunder is made by [@ProdByRnV](https://www.instagram.com/prodbyrnv/). Follow on
 - [Presets](#presets)
 - [Capture and drag](#capture-and-drag)
 - [Source files and input capture](#source-files-and-input-capture)
+- [Generate](#generate)
 - [Visualiser and meters](#visualiser-and-meters)
 - [Settings](#settings)
 - [Tips](#tips)
@@ -36,9 +37,9 @@ Thunder delays its output by about 82 ms (Standard quality) and tells your DAW, 
 
 From top to bottom:
 
-- **Top bar:** the Thunder logo (opens About), the preset bar (name, ◄ ►, ☆, ⋯), Morph, the key controls with the key badge, the Settings gear and ⓘ About.
+- **Top bar:** the Thunder logo (opens About), the preset bar (name, ◄ ►, ☆, ⋯), Morph, Generate, the key controls with the key badge, the Settings gear and ⓘ About.
 - **Chain:** the modules in the order they process the sound: Pitch, Time, Grains, Static, Space, Tone, Width, Shape and Duck. Click a module's name to show its controls; click its dot to switch it on or off.
-- **Module panel:** the controls of the selected module, with a live display of what it's doing. ↺ next to the switch resets that module's controls.
+- **Module panel:** the controls of the selected module, with a live display of what it's doing. Next to the switch, ↺ resets that module's controls and the padlock keeps them as they are when you [generate](#generate) layers.
 - **Output panel:** Output Mode, Mix, Layer, In, Out, Auto Gain, the safety limiter and the meters. Always in view.
 - **Visualiser** with the **Perform** panel beside it.
 - **Capture bar** at the bottom, with the status line: the latency, the version and @ProdByRnV.
@@ -280,6 +281,31 @@ A **source** is a melody Thunder keeps for reference: it appears across the top 
 Under the source's name Thunder sums up the melody, for example `A3–A#4 · 2.5 notes/s · warm, soft · −18 LUFS`: its lowest and highest note (A4 is 440 Hz), how many notes or chords start each second, its tone (dark, warm or bright), its attacks (soft, firm or sharp) and its loudness. Drums and noise have no note range. Hover over the strip to read it in full.
 
 Your project remembers the source. Sources up to about half a minute are also saved inside the project, so they come back even if the file moves. If a file can't be found, Thunder says so and offers **Locate…**.
+
+## Generate
+
+Generate makes four different layers for your melody, so you can pick one instead of starting from scratch.
+
+1. Give Thunder your melody: drop an audio file on it, or capture its input (see [Source files and input capture](#source-files-and-input-capture)). A few bars are enough. Layers are made from whole bars, up to 16 bars or 64 seconds.
+2. Set **Key** and **Scale**, so harmonies fit your song.
+3. Click **Generate** in the top bar, then **Generate** in the panel. Each layer appears as soon as it is ready, usually within a few seconds.
+4. **Click a layer** to hear it in place of your own. It follows your song while it plays at the same tempo, and loops by itself when the song is stopped. Click it again to go back.
+5. Keep the one you like:
+   - **Apply** sets Thunder's controls to it, so you can shape it further. Your key, the Output panel and Perform stay as they are.
+   - **Drag** puts it in your song as audio: the layer alone, as a WAV that loops. It is also saved in your captures folder. (Right-click a layer for **Show WAV in folder**.)
+
+| Control | What it does |
+|---|---|
+| Re-roll | Four new layers, with another seed. |
+| In context / Solo | Hear a layer with its melody, or alone. |
+| Intensity | How far the layers go, from subtle to strong. It counts for the next set you make. |
+| Seed | The number the layers come from. The same melody, seed, Intensity, key and locks always give the same layers. Copy it to keep it; type or paste one and press Enter to use it. Every layer also shows its own seed (right-click, **Copy seed**): as the panel's seed, it comes first in the set. |
+| Lock | The layers keep a locked module exactly as you set it. The padlock next to each module's switch is the same lock. |
+| ↶ ↷ | Undo and Redo: back and forward through the sets you made and the layers you applied, up to 30 steps. Undoing an applied layer brings your own settings back. |
+
+Your project remembers the settings, the layers and the steps. After you reopen it, the layers are made again when you open the panel.
+
+Closing the panel (✕, Esc, or a click on a module) always goes back to your own layer, and exports never contain a layer you are only trying out.
 
 ## Visualiser and meters
 

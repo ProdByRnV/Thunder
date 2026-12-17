@@ -6,7 +6,7 @@
 #include "core/capture/CaptureTray.h"
 #include "core/capture/CaptureWriter.h"
 #include "core/engine/ThunderEngine.h"
-#include "core/generation/CandidateWorker.h"
+#include "core/generation/Workbench.h"
 #include "core/params/ParamSnapshot.h"
 #include "core/perform/SoundB.h"
 #include "core/state/SessionState.h"
@@ -139,14 +139,27 @@ public:
     capture::CaptureTray getCaptureTray();
     void removeFromCaptureTray (const juce::File& file);
 
-    // [MSG] Layer generation (PRD FR-GEN-003…010): a set of candidates made in
+    // [MSG] Layer generation (PRD FR-GEN-003…010): sets of candidates made in
     // the background from the source, at the song's tempo, sample rate and the
-    // session's Quality. Locked modules keep their current settings. Progress
-    // and the candidates are in getCandidates().
-    void generateCandidates (std::uint32_t seed, float intensity, const generation::Locks& locks,
-                             int count = generation::CandidateWorker::kDefaultCount);
-    void cancelCandidates() { candidateWorker.cancel(); }
-    generation::CandidateWorker::Status getCandidates() const { return candidateWorker.getStatus(); }
+    // session's Quality. Locked modules keep their current settings. The
+    // workbench has the seed, Intensity, the locks, the progress and the
+    // candidates; what needs the source or the sound now is below.
+    generation::Workbench& getWorkbench() noexcept { return workbench; }
+    void generateCandidates (int count = generation::CandidateWorker::kDefaultCount);
+    void rerollCandidates();
+
+    // [MSG] Renders the set shown if it isn't in memory (the project was just
+    // opened). Cheap to call all the time.
+    void bringBackCandidates();
+
+    // [MSG] False when asking for a set now would only give the one shown again.
+    bool wouldGenerateDifferently();
+
+    // [MSG] One step back or forward through the sets made and candidates
+    // applied. An applied candidate is taken back through the host, like
+    // moves of the controls.
+    void undoGeneration();
+    void redoGeneration();
 
     // [MSG] Trying one out in place of the live layer (null = back to it), with
     // its melody or alone. Nothing in the project changes.
@@ -155,8 +168,12 @@ public:
 
     // [MSG] Applies a candidate: its settings become the plugin's, through the
     // host like moves of the controls, and the live layer plays again. Modules
-    // locked when it was made, the output, key and performance controls stay.
+    // locked now or when it was made, the output, key and performance controls stay.
     void applyCandidate (const generation::Candidate& candidate);
+
+    // [MSG] Whether the plugin's settings are the candidate's (it was applied
+    // and nothing was changed since).
+    bool isApplied (const generation::Candidate& candidate) const;
 
     // [MSG] Writes a candidate's WAV into the captures folder in the
     // background, to drag into the DAW: at the current Layer Level and Output
@@ -165,7 +182,7 @@ public:
     generation::CandidateWorker::ExportStatus
     getCandidateExport (const std::shared_ptr<const generation::Candidate>& candidate) const
     {
-        return candidateWorker.getExport (candidate);
+        return workbench.getExport (candidate);
     }
 
     // [MSG] The visualiser's data (ARCHITECTURE §6.4).
@@ -179,7 +196,7 @@ private:
     ThunderEngine engine;
     analysis::AnalysisWorker analysisWorker{engine.getAnalysisTap()}; // after the engine: destroyed first
     capture::CaptureWriter captureWriter{engine.getCapture()};        // after the worker it reports to
-    generation::CandidateWorker candidateWorker;
+    generation::Workbench workbench;
     UiBridge uiBridge{engine.getVisualTap()};
     juce::File settingsFile;
 
@@ -190,6 +207,9 @@ private:
         apvts,
         {[this] { return getSessionState(); }, [this] (const state::SessionState& s) { setSessionState (s); }},
         settingsFile};
+
+    generation::Workbench::Job makeGenerationJob(); // [MSG] for the sound, source and song now
+    void setModules (const params::ParamSnapshot& values, const generation::Locks& except);
 
     void applyQuality (params::Quality quality);
     void handleAsyncUpdate() override; // a program change that arrived off the message thread

@@ -35,6 +35,7 @@ target_sources(ThunderTests PRIVATE
     unit/EditorTests.cpp
     unit/EngineTests.cpp
     unit/GainTests.cpp
+    unit/GenerateTests.cpp
     unit/GeneratorTests.cpp
     unit/GrainModuleTests.cpp
     unit/IntervalFollowerTests.cpp

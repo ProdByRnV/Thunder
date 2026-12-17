@@ -47,6 +47,7 @@ ModulePanel::ModulePanel (juce::AudioProcessorValueTreeState& state, const juce:
     , title (titleText)
     , toggle (state, onParam)
     , resetButton ("Reset " + titleText, icons::reset())
+    , lockButton ("Lock " + titleText, icons::lock (false))
     , moduleOnParam (onParam)
     , onWatcher (state, onParam,
                  [this] (float on)
@@ -58,6 +59,15 @@ ModulePanel::ModulePanel (juce::AudioProcessorValueTreeState& state, const juce:
     setTitle (titleText);
     resetButton.setTooltip ("Reset " + titleText + ": every " + titleText + " control back to its default");
     resetButton.onClick = [this] { resetToDefaults(); };
+    lockButton.setTooltip ("Lock " + titleText + ": Generate keeps these settings as they are");
+    lockButton.setAccent (colour::accentSecondary);
+    lockButton.onClick = [this]
+    {
+        setLocked (!lockButton.getToggleState());
+        if (onLock)
+            onLock (lockButton.getToggleState());
+    };
+    addAndMakeVisible (lockButton);
     addAndMakeVisible (resetButton);
     addAndMakeVisible (toggle);
     addAndMakeVisible (body);
@@ -78,6 +88,14 @@ void ModulePanel::resetToDefaults()
         p.setValueNotifyingHost (p.getDefaultValue());
         p.endChangeGesture();
     }
+}
+
+void ModulePanel::setLocked (bool shouldBeLocked)
+{
+    if (lockButton.getToggleState() == shouldBeLocked)
+        return;
+    lockButton.setToggleState (shouldBeLocked, juce::dontSendNotification);
+    lockButton.setIcon (icons::lock (shouldBeLocked));
 }
 
 ThunderKnob& ModulePanel::addKnob (ParamId id, const juce::String& label, ThunderKnob::Size s)
@@ -153,6 +171,8 @@ void ModulePanel::resized()
                           .withSizeKeepingCentre (size::toggleWidth + space::s2, size::controlHeight));
     header.removeFromRight (space::s2);
     resetButton.setBounds (
+        header.removeFromRight (size::iconButton).withSizeKeepingCentre (size::iconButton, size::iconButton));
+    lockButton.setBounds (
         header.removeFromRight (size::iconButton).withSizeKeepingCentre (size::iconButton, size::iconButton));
     header.removeFromRight (space::s4);
 

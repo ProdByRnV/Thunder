@@ -57,38 +57,6 @@ int choose (const std::vector<double>& weights, double at) noexcept
     return chosen;
 }
 
-// The switch of a module.
-ParamId switchOf (Group module) noexcept
-{
-    switch (module)
-    {
-        case Group::Pitch:
-            return ParamId::pitchOn;
-        case Group::Time:
-            return ParamId::timeOn;
-        case Group::Grains:
-            return ParamId::grainOn;
-        case Group::Static:
-            return ParamId::staticOn;
-        case Group::Space:
-            return ParamId::spaceOn;
-        case Group::Tone:
-            return ParamId::toneOn;
-        case Group::Width:
-            return ParamId::widthOn;
-        case Group::Shape:
-            return ParamId::shapeOn;
-        case Group::Duck:
-            return ParamId::duckOn;
-        case Group::Output:
-        case Group::Key:
-        case Group::Perform:
-            break;
-    }
-    jassertfalse; // not a module
-    return ParamId::duckOn;
-}
-
 // A value's place on its control's travel (0 … 1), and back.
 double toTravel (const ParamDef& def, float value) noexcept
 {
@@ -222,6 +190,45 @@ std::optional<std::uint32_t> seedFromText (const juce::String& text)
     return static_cast<std::uint32_t> (digits.getIntValue());
 }
 
+Locks Locks::with (const Locks& others) const noexcept
+{
+    auto both = *this;
+    for (std::size_t i = 0; i < locked.size(); ++i)
+        both.locked[i] = locked[i] || others.locked[i];
+    return both;
+}
+
+ParamId moduleSwitch (Group module) noexcept
+{
+    switch (module)
+    {
+        case Group::Pitch:
+            return ParamId::pitchOn;
+        case Group::Time:
+            return ParamId::timeOn;
+        case Group::Grains:
+            return ParamId::grainOn;
+        case Group::Static:
+            return ParamId::staticOn;
+        case Group::Space:
+            return ParamId::spaceOn;
+        case Group::Tone:
+            return ParamId::toneOn;
+        case Group::Width:
+            return ParamId::widthOn;
+        case Group::Shape:
+            return ParamId::shapeOn;
+        case Group::Duck:
+            return ParamId::duckOn;
+        case Group::Output:
+        case Group::Key:
+        case Group::Perform:
+            break;
+    }
+    jassertfalse; // not a module
+    return ParamId::duckOn;
+}
+
 std::uint32_t nextSeed (std::uint32_t seed) noexcept
 {
     const auto next = static_cast<std::uint32_t> (scramble (seed) % kNumSeeds);
@@ -278,7 +285,7 @@ GeneratedSound generate (const Request& request, const RuleSet& rules)
     // A module left off has its controls at their defaults, so switching it on
     // later starts from somewhere sensible.
     for (const auto& def : params::kParamDefs)
-        if (isOurs (def) && def.param != switchOf (def.group) && !result.sound.isOn (switchOf (def.group)))
+        if (isOurs (def) && def.param != moduleSwitch (def.group) && !result.sound.isOn (moduleSwitch (def.group)))
             result.sound.set (def.param, def.def);
 
     return result;

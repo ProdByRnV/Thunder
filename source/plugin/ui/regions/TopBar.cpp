@@ -259,6 +259,14 @@ TopBar::TopBar (juce::AudioProcessorValueTreeState& apvts, PresetManager& preset
     , settingsButton ("Settings", icons::gear())
     , aboutButton ("About Thunder", icons::info())
 {
+    generateButton.setIcon (icons::bolt());
+    generateButton.setTooltip ("Generate: makes four different layers for your melody. Try them in your song, then "
+                               "apply one or drag it in as audio.");
+    generateButton.onClick = [this]
+    {
+        if (onGenerate)
+            onGenerate();
+    };
     settingsButton.onClick = [this]
     {
         if (onSettings)
@@ -272,8 +280,8 @@ TopBar::TopBar (juce::AudioProcessorValueTreeState& apvts, PresetManager& preset
 
     keyBadge.onClick = [this] { showKeyMenu(); };
 
-    for (auto* c : std::initializer_list<juce::Component*>{&presetBar, &morph, &keyRoot, &keyScale, &keyBadge,
-                                                           &settingsButton, &aboutButton})
+    for (auto* c : std::initializer_list<juce::Component*>{&presetBar, &morph, &generateButton, &keyRoot, &keyScale,
+                                                           &keyBadge, &settingsButton, &aboutButton})
         addAndMakeVisible (c);
 }
 
@@ -314,18 +322,21 @@ void TopBar::mouseUp (const juce::MouseEvent& e)
 void TopBar::resized()
 {
     auto area = getLocalBounds().reduced (space::s4, 0);
-    area.removeFromLeft (size::bolt + space::s2 + size::wordmarkWidth + space::s4);
+    area.removeFromLeft (size::bolt + space::s2 + size::wordmarkWidth + space::s1);
     presetBar.setBounds (
         area.removeFromLeft (size::presetBarWidth).withSizeKeepingCentre (size::presetBarWidth, size::controlHeight));
     area.removeFromLeft (space::s3);
     morph.setBounds (
         area.removeFromLeft (size::morphWidth).withSizeKeepingCentre (size::morphWidth, size::controlHeight));
+    area.removeFromLeft (space::s2);
+    generateButton.setBounds (area.removeFromLeft (size::generateButtonWidth)
+                                  .withSizeKeepingCentre (size::generateButtonWidth, size::controlHeight));
 
     const auto centred = [] (juce::Rectangle<int> r, int w, int h) { return r.withSizeKeepingCentre (w, h); };
     aboutButton.setBounds (centred (area.removeFromRight (size::iconButton), size::iconButton, size::iconButton));
     area.removeFromRight (space::s1);
     settingsButton.setBounds (centred (area.removeFromRight (size::iconButton), size::iconButton, size::iconButton));
-    area.removeFromRight (space::s4);
+    area.removeFromRight (space::s2);
 
     keyBadge.setBounds (centred (area.removeFromRight (size::keyBadgeWidth), size::keyBadgeWidth, size::controlHeight));
     area.removeFromRight (space::s2);

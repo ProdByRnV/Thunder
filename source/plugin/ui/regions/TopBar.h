@@ -71,8 +71,9 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
 };
 
-// R-TOPBAR (UI.md §8.1, §9.17): logo, preset bar, Morph, key (C-KEYSELECT with
-// the detected key's badge), Settings and About. Clicking the logo also opens About.
+// R-TOPBAR (UI.md §8.1, §9.17): logo, preset bar, Morph, Generate, key
+// (C-KEYSELECT with the detected key's badge), Settings and About. Clicking the
+// logo also opens About.
 //
 // The key menu (the badge's click, UI.md §9.13): what was detected and from
 // what, "Use <key>", "Keep <key>", and Auto Detect. Only "Use" changes the key
@@ -88,9 +89,11 @@ public:
 
     PresetBar& getPresetBar() noexcept { return presetBar; }
     MorphControl& getMorph() noexcept { return morph; }
+    ThunderButton& getGenerateButton() noexcept { return generateButton; }
     IconButton& getSettingsButton() noexcept { return settingsButton; }
     IconButton& getAboutButton() noexcept { return aboutButton; }
 
+    std::function<void()> onGenerate; // opens the Generate panel, or closes it
     std::function<void()> onSettings;
     std::function<void()> onAbout;
 
@@ -117,6 +120,7 @@ private:
 
     PresetBar presetBar;
     MorphControl morph;
+    ThunderButton generateButton{"Generate", ThunderButton::Variant::primary};
     ParamDropdown keyRoot;
     ParamDropdown keyScale;
     KeyBadge keyBadge;

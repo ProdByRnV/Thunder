@@ -65,7 +65,7 @@ void ThunderProcessor::prepareToPlay (double sampleRate, int)
     analysisWorker.start();
 
     // Candidates play at the sample rate they were made for.
-    candidateWorker.renderAgainAt (sampleRate);
+    workbench.setSampleRate (sampleRate);
 }
 
 void ThunderProcessor::releaseResources() {}
@@ -299,9 +299,9 @@ void ThunderProcessor::getStateInformation (juce::MemoryBlock& destData)
         const juce::ScopedLock lock (trayLock);
         tray = captureTray.toValueTree();
     }
-    const auto tree = state::createState (apvts.copyState(), current, THUNDER_VERSION_STRING,
-                                          analysisWorker.getSourceRef().toValueTree(),
-                                          b ? b->toValueTree (THUNDER_VERSION_STRING) : juce::ValueTree(), tray);
+    const auto tree = state::createState (
+        apvts.copyState(), current, THUNDER_VERSION_STRING, analysisWorker.getSourceRef().toValueTree(),
+        b ? b->toValueTree (THUNDER_VERSION_STRING) : juce::ValueTree(), tray, workbench.toValueTree());
 
     state::writeBinaryState (tree, destData);
 }
@@ -352,6 +352,10 @@ void ThunderProcessor::setStateInformation (const void* data, int sizeInBytes)
         const juce::ScopedLock lock (trayLock);
         captureTray = capture::CaptureTray::fromValueTree (loaded->captureTray);
     }
+
+    // And the layers: their settings and history. The audio is made again when
+    // the Generate panel shows them.
+    workbench.restore (loaded->generation);
 
     // The project's source loads in the background; a missing file is reported
     // by the editor, never here (PRD FR-INPUT-005).
@@ -486,21 +490,60 @@ void ThunderProcessor::removeFromCaptureTray (const juce::File& file)
     captureTray.remove (file);
 }
 
-void ThunderProcessor::generateCandidates (std::uint32_t seed, float intensity, const generation::Locks& locks,
-                                           int count)
+generation::Workbench::Job ThunderProcessor::makeGenerationJob()
 {
-    generation::CandidateWorker::Job job;
-    job.source = analysisWorker.getSourceStatus().buffer;
-    job.request.seed = seed;
-    job.request.intensity = juce::jlimit (0.0f, 1.0f, intensity);
-    job.request.locks = locks;
+    generation::Workbench::Job job;
+    // While another file loads, the one before it is still there: not for this.
+    if (auto source = analysisWorker.getSourceStatus(); source.phase == analysis::AnalysisWorker::SourcePhase::Ready)
+        job.source = std::move (source.buffer);
     job.request.current.readFrom (parameterRefs);
     job.song = {songBpm.load(), songNumerator.load(), songDenominator.load()};
     if (preparedSampleRate > 0.0)
         job.sampleRate = preparedSampleRate;
     job.quality = getSessionState().quality;
+    return job;
+}
+
+void ThunderProcessor::generateCandidates (int count)
+{
+    auto job = makeGenerationJob();
     job.count = count;
-    candidateWorker.generate (std::move (job));
+    workbench.generate (std::move (job));
+}
+
+void ThunderProcessor::rerollCandidates()
+{
+    workbench.reroll (makeGenerationJob());
+}
+
+void ThunderProcessor::bringBackCandidates()
+{
+    workbench.bringBack (makeGenerationJob());
+}
+
+bool ThunderProcessor::wouldGenerateDifferently()
+{
+    const auto job = makeGenerationJob();
+    return !workbench.isUpToDate (job.source, job.request.current);
+}
+
+void ThunderProcessor::undoGeneration()
+{
+    if (const auto change = workbench.undo (makeGenerationJob()))
+        setModules (change->values, change->locks);
+}
+
+void ThunderProcessor::redoGeneration()
+{
+    if (const auto change = workbench.redo (makeGenerationJob()))
+        setModules (change->values, change->locks);
+}
+
+void ThunderProcessor::setModules (const params::ParamSnapshot& values, const generation::Locks& except)
+{
+    for (const auto& def : params::kParamDefs)
+        if (generation::moduleIndex (def.group) && !except.isLocked (def.group))
+            setParameterThroughHost (apvts, def, values.get (def.param));
 }
 
 void ThunderProcessor::auditionCandidate (std::shared_ptr<const generation::Candidate> candidate)
@@ -510,11 +553,28 @@ void ThunderProcessor::auditionCandidate (std::shared_ptr<const generation::Cand
 
 void ThunderProcessor::applyCandidate (const generation::Candidate& candidate)
 {
-    for (const auto& def : params::kParamDefs)
-        if (generation::moduleIndex (def.group) && !candidate.locks.isLocked (def.group))
-            setParameterThroughHost (apvts, def, candidate.sound.sound.get (def.param));
-
+    if (!isApplied (candidate)) // again changes nothing, so it isn't a step to undo
+    {
+        params::ParamSnapshot before;
+        before.readFrom (parameterRefs);
+        setModules (candidate.sound.sound, workbench.keptBy (candidate));
+        workbench.applied (candidate, before);
+    }
     engine.getAudition().stop();
+}
+
+bool ThunderProcessor::isApplied (const generation::Candidate& candidate) const
+{
+    params::ParamSnapshot now;
+    now.readFrom (parameterRefs);
+    const auto kept = workbench.keptBy (candidate);
+    return std::all_of (params::kParamDefs.begin(), params::kParamDefs.end(),
+                        [&] (const params::ParamDef& def)
+                        {
+                            return !generation::moduleIndex (def.group) || kept.isLocked (def.group) ||
+                                   std::abs (now.get (def.param) - candidate.sound.sound.get (def.param)) <=
+                                       1.0e-4f * (def.max - def.min);
+                        });
 }
 
 void ThunderProcessor::exportCandidate (std::shared_ptr<const generation::Candidate> candidate)
@@ -522,9 +582,9 @@ void ThunderProcessor::exportCandidate (std::shared_ptr<const generation::Candid
     params::ParamSnapshot now;
     now.readFrom (parameterRefs);
     const auto settings = state::UserSettings::load (settingsFile);
-    candidateWorker.requestExport (std::move (candidate),
-                                   {settings.getCapturesFolder(), settings.captureFormat,
-                                    now.get (params::ParamId::layerLevel) + now.get (params::ParamId::outputGain)});
+    workbench.requestExport (std::move (candidate),
+                             {settings.getCapturesFolder(), settings.captureFormat,
+                              now.get (params::ParamId::layerLevel) + now.get (params::ParamId::outputGain)});
 }
 
 capture::CaptureStatus ThunderProcessor::getCaptureStatus() const

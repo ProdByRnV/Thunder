@@ -607,9 +607,12 @@ struct Session
         processor.loadSourceFile (file);
         REQUIRE (waitFor ([&] { return processor.getAnalysisWorker().getSourceStatus().buffer != nullptr; }));
 
-        processor.generateCandidates (321, 0.5f, locks, count);
-        REQUIRE (waitFor ([&] { return processor.getCandidates().phase == Phase::Ready; }));
-        for (const auto& slot : processor.getCandidates().slots)
+        processor.getWorkbench().setSeed (321);
+        for (const auto module : kModules)
+            processor.getWorkbench().setLocked (module, locks.isLocked (module));
+        processor.generateCandidates (count);
+        REQUIRE (waitFor ([&] { return processor.getWorkbench().getStatus().phase == Phase::Ready; }));
+        for (const auto& slot : processor.getWorkbench().getStatus().slots)
             candidates.push_back (slot.candidate);
     }
 

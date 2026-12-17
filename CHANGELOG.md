@@ -5,6 +5,13 @@ Each release's notes on GitHub are taken from its section below.
 
 ## Unreleased
 
+- **Generate** (in the top bar) makes four different layers for your melody. Drop in an audio file or capture Thunder's input, press Generate, and a few seconds later there are four to choose from:
+  - Click a layer to hear it in place of your own, in time with your song, with the melody (**In context**) or alone (**Solo**). Switching between layers is instant.
+  - **Apply** sets Thunder's controls to a layer, ready to shape further. Or **drag** it into your song: a WAV that loops over whole bars.
+  - **Re-roll** makes four new ones. **Intensity** sets how far they go, from subtle to strong.
+  - **Lock** a module, in the panel or with the padlock next to its switch, and the layers keep it exactly as you set it.
+  - The same melody, **seed**, Intensity and locks always give the same layers, so you can copy a seed and come back to it.
+  - **Undo** and **Redo** go back through the layers you made and applied. All of it is saved with your project.
 - The **source strip** now describes the melody under its name: its lowest and highest note, how many notes start each second, whether its tone is dark, warm or bright and its attacks soft, firm or sharp, and its loudness in LUFS. Hover over the strip to read it in full.
 
 ## 1.0.0

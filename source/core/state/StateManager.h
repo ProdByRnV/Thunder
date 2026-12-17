@@ -36,12 +36,13 @@ using Migration = juce::ValueTree (*) (juce::ValueTree);
 std::span<const Migration> stateMigrations() noexcept;
 
 // [MSG/NRT] Builds the state tree for saving. `source` (the session's Source,
-// source::SourceRef), `morphSoundB` (Morph's sound B, perform::SoundB) and
-// `captureTray` (capture::CaptureTray) go
-// inside Session when valid.
+// source::SourceRef), `morphSoundB` (Morph's sound B, perform::SoundB),
+// `captureTray` (capture::CaptureTray) and `generation` (layer generation,
+// generation::Workbench) go inside Session when valid.
 juce::ValueTree createState (const juce::ValueTree& parameters, const SessionState& session,
                              const juce::String& pluginVersion, const juce::ValueTree& source = {},
-                             const juce::ValueTree& morphSoundB = {}, const juce::ValueTree& captureTray = {});
+                             const juce::ValueTree& morphSoundB = {}, const juce::ValueTree& captureTray = {},
+                             const juce::ValueTree& generation = {});
 
 struct LoadedState
 {
@@ -50,6 +51,7 @@ struct LoadedState
     juce::ValueTree source;      // the session's Source child; invalid if there is none
     juce::ValueTree morphSoundB; // Morph's sound B (MorphB); invalid if there is none
     juce::ValueTree captureTray; // the capture tray (CaptureTray); invalid if empty
+    juce::ValueTree generation;  // layer generation (Generation); invalid if it was never used
     int savedVersion = 0;
     bool fromNewerVersion = false; // saved by a newer Thunder: known data loaded, the rest ignored
 };

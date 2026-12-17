@@ -130,6 +130,10 @@ void ThunderEditor::Content::resized()
     for (auto& m : owner.modules)
         m->setBounds (area);
 
+    // Over both, up from the bottom bar (UI.md §10.5).
+    if (owner.generatePanel != nullptr)
+        owner.generatePanel->setBounds (area.getUnion (owner.output.getBounds()));
+
     for (auto* overlay : std::initializer_list<juce::Component*>{owner.saveForm.get(), owner.settingsPanel.get(), owner.captureTray.get(),
                                                                  owner.aboutPanel.get(), owner.presetBrowser.get()})
         if (overlay != nullptr)
@@ -208,7 +212,12 @@ ThunderEditor::ThunderEditor (ThunderProcessor& p)
     content.addChildComponent (toast);
     addAndMakeVisible (content);
 
-    chain.onSelect = [this] (int index) { selectModule (index); };
+    chain.onSelect = [this] (int index)
+    {
+        selectModule (index);
+        if (generatePanel != nullptr)
+            generatePanel->close(); // to see the module
+    };
     topBar.getPresetBar().onSave = [this] (bool saveAs) { openSaveForm (saveAs); };
     topBar.getPresetBar().onOpenBrowser = [this] { openPresetBrowser(); };
     captureWidget.onOpenTray = [this] { openCaptureTray(); };
@@ -232,6 +241,16 @@ ThunderEditor::ThunderEditor (ThunderProcessor& p)
         return std::vector<presets::Entry> (entries.begin(), entries.end());
     };
     morph.refresh();
+    topBar.onGenerate = [this]
+    {
+        if (generatePanel != nullptr)
+            generatePanel->close();
+        else
+            openGeneratePanel();
+    };
+    for (auto& m : modules)
+        m->onLock = [this, module = m->getGroup()] (bool locked)
+        { thunderProcessor.getWorkbench().setLocked (module, locked); };
     topBar.onSettings = [this] { openSettings(); };
     topBar.onAbout = [this] { openAbout(); };
     tonePanel->onOpenSpectrum = [this] { showSpectrum(); };
@@ -414,8 +433,42 @@ void ThunderEditor::selectModule (int index)
 {
     index = juce::jlimit (0, getNumModules() - 1, index);
     chain.setSelected (index);
+
+    // Not behind the Generate panel: the keyboard would still reach them.
+    const auto covered = generatePanel != nullptr && generatePanel->isFullyOpen();
     for (int i = 0; i < getNumModules(); ++i)
-        modules[static_cast<std::size_t> (i)]->setVisible (i == index);
+        modules[static_cast<std::size_t> (i)]->setVisible (i == index && !covered);
+    output.setVisible (!covered);
+}
+
+void ThunderEditor::openGeneratePanel()
+{
+    if (generatePanel != nullptr)
+        return;
+
+    generatePanel = std::make_unique<ui::GeneratePanel> (thunderProcessor);
+    generatePanel->onMessage = [this] (const juce::String& text, bool isError) { showMessage (text, isError); };
+    generatePanel->onClosed = [this]
+    { closeLater (*this, generatePanel, [this] { selectModule (chain.getSelected()); }); };
+    content.addAndMakeVisible (*generatePanel, content.getIndexOfChildComponent (&captureWidget));
+    generatePanel->setBounds (
+        content.getLocalArea (&output, output.getLocalBounds())
+            .getUnion (content.getLocalArea (modules.front().get(), modules.front()->getLocalBounds())));
+    generatePanel->grabKeyboardFocus();
+}
+
+void ThunderEditor::updateGeneration (bool showing, double seconds)
+{
+    if (generatePanel != nullptr)
+    {
+        generatePanel->refresh (seconds, showing);
+        if (generatePanel->isFullyOpen() == output.isVisible())
+            selectModule (chain.getSelected()); // now covered, or not any more
+    }
+
+    const auto locks = thunderProcessor.getWorkbench().getSettings().locks;
+    for (auto& m : modules)
+        m->setLocked (locks.isLocked (m->getGroup()));
 }
 
 void ThunderEditor::openSaveForm (bool saveAs)
@@ -647,6 +700,7 @@ void ThunderEditor::timerCallback()
         startTimerHz (showing ? frameRate() : kHiddenCheckHz);
 
     updateVisuals (showing, seconds);
+    updateGeneration (showing, seconds);
     refreshSource();
     if (showing)
         updateMorph();

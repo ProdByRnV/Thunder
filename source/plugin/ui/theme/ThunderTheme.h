@@ -203,11 +203,12 @@ inline constexpr int checkboxBox = 14;
 inline constexpr int checkboxRowWidth = 180;
 inline constexpr int iconButton = 28;
 inline constexpr int icon = 16;
+inline constexpr int buttonIcon = 12; // a glyph before a button's text
 inline constexpr float iconStroke = 1.5f;
-inline constexpr int presetBarWidth = 320;  // ◄ name ► ☆ Save ⋯ (narrowed for Morph, §9.17)
+inline constexpr int presetBarWidth = 280;  // ◄ name ► ☆ Save ⋯ (narrowed for Morph, §9.17, and Generate)
 inline constexpr int tooltipMaxWidth = 260; // §9.14
 inline constexpr int keyRootWidth = 56;
-inline constexpr int keyScaleWidth = 148;
+inline constexpr int keyScaleWidth = 132;
 inline constexpr int keyBadgeWidth = 56; // the detected key: dot and confidence (§9.13)
 inline constexpr int labelHeight = 16;
 inline constexpr int valueHeight = 18;
@@ -215,7 +216,7 @@ inline constexpr int bolt = 18; // logo glyph height
 inline constexpr int wordmarkWidth = 112;
 
 // Morph in the top bar (§9.17): "A ──●── B"
-inline constexpr int morphWidth = 128;
+inline constexpr int morphWidth = 108;
 inline constexpr int morphEnd = 12; // the A and B labels
 inline constexpr int morphThumb = 10;
 inline constexpr float morphTrack = 2.0f;
@@ -223,6 +224,23 @@ inline constexpr float morphTrack = 2.0f;
 inline constexpr int performWidth = 200;
 inline constexpr int strikePadHeight = 36;
 inline constexpr int riserHeight = 22;
+
+// The Generate panel (§10.5): over the module and Output panels.
+inline constexpr int generateButtonWidth = 88; // in the top bar
+inline constexpr int candidateWidth = 180;
+inline constexpr int candidateHeight = 160;
+inline constexpr int candidateHeader = 16;
+inline constexpr int candidateWave = 56;
+inline constexpr int candidateSummary = 26;     // two lines
+inline constexpr int candidateHandleWidth = 72; // "⠿ Drag"
+inline constexpr int candidateApplyWidth = 80;
+inline constexpr int candidateBars = 64; // the waveform's columns
+inline constexpr float candidateProgress = 2.0f;
+inline constexpr int intensityWidth = 120;
+inline constexpr int intensityValueWidth = 40;
+inline constexpr int seedFieldWidth = 76;
+inline constexpr int generateCaptionWidth = 64; // "INTENSITY", "SEED", "LOCK"
+inline constexpr int lockIcon = 12;
 
 // The capture tray (§9.18).
 inline constexpr int trayButtonWidth = 40; // "+N"
@@ -332,6 +350,7 @@ inline constexpr float disabledBody = 0.40f; // a switched-off module's controls
 inline constexpr float placeholder = 0.18f;  // the bolt in the empty visualiser
 inline constexpr float topHighlight = 0.04f; // raised controls' inner top highlight (§6.1)
 inline constexpr float viewToggle = 0.50f;   // controls inside the visualiser well until hovered (§8.2)
+inline constexpr float shimmer = 0.08f;      // the light crossing a candidate that is still rendering (§10.5)
 } // namespace opacity
 
 // ---- Motion and timing (UI.md §9, §13) -----------------------------------------------------------------------------
@@ -342,7 +361,8 @@ inline constexpr int base = 150;   // hover states, toggle flash, chip appear
 inline constexpr int medium = 220; // popovers, module switch
 inline constexpr int slow = 320;
 inline constexpr int fade = 250;
-inline constexpr int frameHz = 60; // animation updates (UI-FX-004)
+inline constexpr int frameHz = 60;            // animation updates (UI-FX-004)
+inline constexpr double shimmerSeconds = 1.4; // once across a candidate's card
 } // namespace motion
 
 namespace timing
@@ -351,6 +371,7 @@ inline constexpr int uiRefreshHz = 20;
 inline constexpr int tooltipDelayMs = 600;      // §9.14
 inline constexpr int successHighlightMs = 3000; // capture chip after a capture (§9.10)
 inline constexpr int toastMs = 4000;            // §9.15
+inline constexpr int dragFileCheckMs = 30;      // a dragged candidate's WAV is being written (§10.5)
 } // namespace timing
 
 // ---- Visualiser and meters (UI.md §8.2, §8.5, §9.9, §9.19) -------------------------------------------------------

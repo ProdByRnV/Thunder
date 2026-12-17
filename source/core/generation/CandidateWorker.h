@@ -53,6 +53,7 @@ public:
         double sampleRate = 48000.0;
         params::Quality quality = params::Quality::Standard;
         int count = kDefaultCount;
+        std::uint32_t id = 0; // the caller's name for the set; Status gives it back
     };
 
     struct Slot
@@ -67,6 +68,7 @@ public:
         Failure failure = Failure::None;
         float progress = 0.0f; // of the whole set
         std::vector<Slot> slots;
+        std::uint32_t id = 0;      // of the job the slots belong to
         std::uint32_t version = 0; // changes whenever anything above does
     };
 
@@ -89,6 +91,10 @@ public:
 
     void generate (Job job);
     void cancel();
+
+    // Makes a set rendered earlier the last complete one, with the job it was
+    // made by; no candidates = none. Stops the one running.
+    void show (Job job, const std::vector<std::shared_ptr<const Candidate>>& candidates);
 
     // The same set at another sample rate (the DAW changed its own).
     void renderAgainAt (double sampleRate);

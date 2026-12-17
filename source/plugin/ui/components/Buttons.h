@@ -26,6 +26,9 @@ public:
 
     void setVariant (Variant v);
     Variant getVariant() const noexcept { return variant; }
+
+    // A small filled glyph before the text (the bolt on Generate).
+    void setIcon (const juce::Path& glyph);
     float getFlashLevel() const noexcept { return flash.getLevel(); }
 
     void paintButton (juce::Graphics& g, bool highlighted, bool down) override;
@@ -35,6 +38,7 @@ private:
     void clicked() override;
 
     Variant variant;
+    juce::Path icon;
     paint::Flash flash;
 };
 
@@ -47,10 +51,14 @@ public:
     IconButton (const juce::String& name, icons::Icon glyph);
 
     void setIcon (icons::Icon glyph);
+
+    // The glyph's colour while the button is on (cyan by default).
+    void setAccent (juce::Colour colour);
     void paintButton (juce::Graphics& g, bool highlighted, bool down) override;
 
 private:
     icons::Icon icon;
+    juce::Colour accent;
 };
 
 } // namespace thunder::ui

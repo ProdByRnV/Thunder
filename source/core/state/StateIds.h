@@ -52,6 +52,21 @@ inline const juce::Identifier morphSoundB{"MorphB"};
 // (capture::CaptureTray).
 inline const juce::Identifier captureTray{"CaptureTray"};
 
+// Layer generation (PRD §9.12 genSeed, genIntensity, genLocks, genHistory;
+// generation::Workbench): a child of Session, there once it has been used.
+inline const juce::Identifier generation{"Generation"};
+inline const juce::Identifier generationSeed{"seed"};
+inline const juce::Identifier generationIntensity{"intensity"};
+inline const juce::Identifier generationLocks{"locks"}; // the modules' group ids, spaced
+inline const juce::Identifier generationDone{"done"};   // how many of the steps aren't undone
+inline const juce::Identifier generatedSet{"Set"};
+inline const juce::Identifier generatedFirst{"first"}; // the set from before the oldest step
+inline const juce::Identifier generatedFrom{"From"};   // the key and locked modules it was made with
+inline const juce::Identifier appliedSound{"Applied"};
+inline const juce::Identifier appliedName{"name"};
+inline const juce::Identifier appliedBefore{"Before"};
+inline const juce::Identifier appliedAfter{"After"};
+
 // The host program last set or reported (PRD §9.12, FR-PRESET-015).
 inline const juce::Identifier presetProgram{"presetProgram"};
 

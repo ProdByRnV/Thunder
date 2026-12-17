@@ -5,6 +5,7 @@
 #include "plugin/ThunderProcessor.h"
 #include "plugin/ui/ParamUi.h"
 #include "support/TestHost.h"
+#include "support/TestSettings.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -402,5 +403,85 @@ TEST_CASE ("Editor snapshot of PERFORM and the capture tray", "[.][editorshot]")
     save (e, "tray", 1.0f);
 
     processor.editorBeingDeleted (editor.get());
+    temp.deleteRecursively();
+}
+
+TEST_CASE ("Editor snapshot of the Generate panel", "[.][editorshot]")
+{
+    constexpr double rate = 48000.0;
+    const auto temp =
+        juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Thunder-editorshot-generate");
+    temp.deleteRecursively();
+    temp.createDirectory();
+
+    ThunderProcessor processor;
+    processor.setSettingsFile (temp.getChildFile ("settings.xml"));
+    test::chooseMotion (temp.getChildFile ("settings.xml"));
+    processor.prepareToPlay (rate, 512);
+    test::TestPlayHead head;
+    processor.setPlayHead (&head);
+    std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditorAndMakeActive());
+    auto& e = dynamic_cast<ThunderEditor&> (*editor);
+
+    e.openGeneratePanel();
+    auto& panel = *e.getGeneratePanel();
+    e.updateGeneration (true, 0.12);
+    save (e, "generate-sliding", 1.0f);
+    e.updateGeneration (true, 1.0);
+    save (e, "generate-no-source", 1.0f);
+
+    const auto file = temp.getChildFile ("Night melody.wav");
+    {
+        juce::AudioBuffer<float> audio (2, static_cast<int> (8.0 * rate));
+        for (int i = 0; i < audio.getNumSamples(); ++i)
+            for (int ch = 0; ch < 2; ++ch)
+                audio.setSample (ch, i, test::melodyAt (i * 2.0 / rate, 120.0));
+        std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+        auto writer = juce::WavAudioFormat().createWriterFor (
+            stream, juce::AudioFormatWriterOptions{}.withSampleRate (rate).withNumChannels (2).withBitsPerSample (24));
+        writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
+    }
+    e.filesDropped ({file.getFullPathName()}, 10, 10);
+    for (int i = 0; i < 1000 && processor.getAnalysisWorker().getSourceStatus().buffer == nullptr; ++i)
+        juce::Thread::sleep (10);
+    e.refreshSource();
+    processor.getWorkbench().setSeed (48213);
+    e.updateGeneration (true, 0.016);
+    save (e, "generate-ready", 1.0f);
+
+    panel.generate();
+    for (int i = 0; i < 1000 && panel.getCard (0).getShown().candidate == nullptr; ++i)
+    {
+        juce::Thread::sleep (5);
+        e.updateGeneration (true, 0.005);
+    }
+    save (e, "generate-rendering", 1.0f);
+    for (int i = 0; i < 2000 && processor.getWorkbench().getStatus().phase != generation::Workbench::Phase::Ready; ++i)
+        juce::Thread::sleep (10);
+    panel.getLock (params::Group::Space).triggerClick();
+    processor.getWorkbench().setLocked (params::Group::Space, true);
+    e.updateGeneration (true, 0.016);
+    save (e, "generate-set", 1.0f);
+
+    panel.play (1);
+    test::playMelody (processor, head, 3.0, rate, 512,
+                      [&]
+                      {
+                          e.updateVisuals (true, 512.0 / rate);
+                          e.updateGeneration (true, 512.0 / rate);
+                      });
+    save (e, "generate-playing", 1.0f);
+    save (e, "generate-playing-200", 2.0f);
+    save (e, "generate-playing-75", 0.75f);
+    panel.apply (1);
+    save (e, "generate-applied", 1.0f);
+    panel.close();
+    e.updateGeneration (true, 1.0);
+    e.selectModule (4);
+    save (e, "generate-module-locked", 1.0f);
+
+    processor.setPlayHead (nullptr);
+    processor.editorBeingDeleted (editor.get());
+    editor.reset();
     temp.deleteRecursively();
 }

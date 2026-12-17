@@ -161,6 +161,53 @@ inline Icon star (bool filled)
     return icon;
 }
 
+// Lock: a closed padlock, or an open one.
+inline Icon lock (bool closed)
+{
+    Icon icon;
+    icon.fill.addRoundedRectangle (0.2f, 0.46f, 0.6f, 0.44f, 0.07f);
+    const auto shift = closed ? 0.0f : 0.24f;
+    juce::Path shackle;
+    shackle.startNewSubPath (0.32f + shift, 0.46f);
+    shackle.lineTo (0.32f + shift, 0.30f);
+    shackle.addCentredArc (0.5f + shift, 0.30f, 0.18f, 0.18f, 0.0f, -juce::MathConstants<float>::halfPi,
+                           juce::MathConstants<float>::halfPi, false);
+    shackle.lineTo (0.68f + shift, closed ? 0.46f : 0.36f);
+    icon.stroke = shackle;
+    return icon;
+}
+
+// Undo (↶) and redo (↷): an arrow bending back.
+inline Icon bend (bool forward)
+{
+    juce::Path p;
+    p.startNewSubPath (0.36f, 0.16f);
+    p.lineTo (0.14f, 0.38f);
+    p.lineTo (0.36f, 0.60f);
+    p.startNewSubPath (0.14f, 0.38f);
+    p.lineTo (0.60f, 0.38f);
+    p.cubicTo (0.94f, 0.38f, 0.94f, 0.84f, 0.60f, 0.84f);
+    p.lineTo (0.36f, 0.84f);
+    if (forward)
+        p.applyTransform (juce::AffineTransform::scale (-1.0f, 1.0f, 0.5f, 0.5f));
+    Icon icon;
+    icon.stroke = p;
+    return icon;
+}
+
+// Copy: one sheet over another.
+inline Icon copy()
+{
+    Icon icon;
+    icon.stroke.addRoundedRectangle (0.34f, 0.34f, 0.52f, 0.52f, 0.06f);
+    icon.stroke.startNewSubPath (0.22f, 0.66f);
+    icon.stroke.lineTo (0.14f, 0.66f);
+    icon.stroke.lineTo (0.14f, 0.14f);
+    icon.stroke.lineTo (0.66f, 0.14f);
+    icon.stroke.lineTo (0.66f, 0.22f);
+    return icon;
+}
+
 // Search: a lens and its handle.
 inline Icon search()
 {

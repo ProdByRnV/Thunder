@@ -25,6 +25,12 @@ void ThunderButton::setVariant (Variant v)
     repaint();
 }
 
+void ThunderButton::setIcon (const juce::Path& glyph)
+{
+    icon = glyph;
+    repaint();
+}
+
 void ThunderButton::clicked()
 {
     flash.trigger();
@@ -91,8 +97,21 @@ void ThunderButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
         paint::drawFocusRing (g, bounds, radius::sm);
 
     g.setColour (textColour);
-    g.setFont (fonts::ui (type::body, fonts::Weight::medium));
-    g.drawFittedText (getButtonText(), bounds.toNearestInt().reduced (space::s2, 0), juce::Justification::centred, 1);
+    const auto font = fonts::ui (type::body, fonts::Weight::medium);
+    g.setFont (font);
+    auto line = bounds.toNearestInt().reduced (space::s2, 0);
+    if (!icon.isEmpty())
+    {
+        // The glyph and the text, centred together.
+        const auto width =
+            size::buttonIcon + space::s1 + juce::GlyphArrangement::getStringWidthInt (font, getButtonText());
+        line = line.withSizeKeepingCentre (std::min (line.getWidth(), width), line.getHeight());
+        g.fillPath (icons::fitted (icon, line.removeFromLeft (size::buttonIcon)
+                                             .withSizeKeepingCentre (size::buttonIcon, size::buttonIcon)
+                                             .toFloat()));
+        line.removeFromLeft (space::s1);
+    }
+    g.drawFittedText (getButtonText(), line, juce::Justification::centred, 1);
 }
 
 // ---- IconButton
@@ -101,6 +120,7 @@ void ThunderButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 IconButton::IconButton (const juce::String& name, icons::Icon glyph)
     : juce::Button (name)
     , icon (std::move (glyph))
+    , accent (colour::accentPrimary)
 {
     setTitle (name);
     setTooltip (name);
@@ -111,6 +131,12 @@ IconButton::IconButton (const juce::String& name, icons::Icon glyph)
 void IconButton::setIcon (icons::Icon glyph)
 {
     icon = std::move (glyph);
+    repaint();
+}
+
+void IconButton::setAccent (juce::Colour newAccent)
+{
+    accent = newAccent;
     repaint();
 }
 
@@ -128,9 +154,8 @@ void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     if (hasKeyboardFocus (false))
         paint::drawFocusRing (g, bounds, radius::sm);
 
-    g.setColour (!isEnabled()
-                     ? colour::textDisabled
-                     : (on ? colour::accentPrimary : (highlighted ? colour::textPrimary : colour::textSecondary)));
+    g.setColour (!isEnabled() ? colour::textDisabled
+                              : (on ? accent : (highlighted ? colour::textPrimary : colour::textSecondary)));
     const auto glyph = static_cast<float> (size::icon);
     icons::draw (g, icon, bounds.withSizeKeepingCentre (glyph, glyph), size::iconStroke);
 }

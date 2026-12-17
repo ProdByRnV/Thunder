@@ -83,6 +83,7 @@ void CandidateWorker::begin (Job job)
     status = {};
     status.phase = Phase::Rendering;
     status.slots.resize (static_cast<std::size_t> (job.count));
+    status.id = job.id;
     status.version = version + 1;
 
     current = std::make_shared<Run>();
@@ -105,6 +106,27 @@ void CandidateWorker::cancel()
 
     stopRun();
     const auto version = status.version;
+    status = complete;
+    status.version = version + 1;
+}
+
+void CandidateWorker::show (Job job, const std::vector<std::shared_ptr<const Candidate>>& candidates)
+{
+    const juce::ScopedLock sl (lock);
+    stopRun();
+
+    const auto version = status.version;
+    complete = {};
+    completeJob.reset();
+    if (!candidates.empty())
+    {
+        complete.phase = Phase::Ready;
+        complete.progress = 1.0f;
+        complete.id = job.id;
+        for (const auto& c : candidates)
+            complete.slots.push_back ({c, 1.0f});
+        completeJob = std::move (job);
+    }
     status = complete;
     status.version = version + 1;
 }

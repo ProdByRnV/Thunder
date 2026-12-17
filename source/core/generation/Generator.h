@@ -38,8 +38,12 @@ struct Locks
 
     bool isLocked (params::Group module) const noexcept;
     void set (params::Group module, bool shouldBeLocked) noexcept;
+    Locks with (const Locks& others) const noexcept; // locked in either
     bool operator== (const Locks&) const noexcept = default;
 };
+
+// The switch of a module in kModules.
+params::ParamId moduleSwitch (params::Group module) noexcept;
 
 // ---- Generating ----------------------------------------------------------------------------------------------------
 

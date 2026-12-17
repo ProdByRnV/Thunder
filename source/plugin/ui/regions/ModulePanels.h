@@ -38,6 +38,13 @@ public:
     void resetToDefaults();
     IconButton& getResetButton() noexcept { return resetButton; }
 
+    // [MSG] The header's padlock (UI.md §8.4, PRD FR-GEN-005): violet while the
+    // layers Generate makes keep this module as it is.
+    IconButton& getLockButton() noexcept { return lockButton; }
+    void setLocked (bool shouldBeLocked);
+    params::Group getGroup() const noexcept { return params::paramDef (moduleOnParam).group; }
+    std::function<void (bool locked)> onLock;
+
     // [MSG] The visualiser data this panel's live display needs while it is
     // shown (UiBridge::kFrames | kSpectrum | kGrains; frames always flow for
     // the meters), and a repaint of the display when its data changed.
@@ -68,6 +75,7 @@ private:
     juce::String title;
     ThunderToggle toggle;
     IconButton resetButton;
+    IconButton lockButton;
     params::ParamId moduleOnParam;
     std::vector<std::unique_ptr<juce::Component>> controls;
     ParameterWatcher onWatcher;

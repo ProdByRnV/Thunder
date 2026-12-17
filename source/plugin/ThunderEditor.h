@@ -8,6 +8,7 @@
 #include "ui/overlays/SaveForm.h"
 #include "ui/overlays/SettingsPanel.h"
 #include "ui/regions/ChainRail.h"
+#include "ui/regions/GeneratePanel.h"
 #include "ui/regions/ModulePanels.h"
 #include "ui/regions/OutputPanel.h"
 #include "ui/regions/PerformPanel.h"
@@ -72,6 +73,7 @@ public:
     ui::TonePanel& getTonePanel() noexcept { return *tonePanel; }
     ui::CaptureWidget& getCaptureWidget() noexcept { return captureWidget; }
     ui::PerformPanel& getPerformPanel() noexcept { return performPanel; }
+    ui::GeneratePanel* getGeneratePanel() noexcept { return generatePanel.get(); }
     ui::CaptureTrayView* getCaptureTray() noexcept { return captureTray.get(); }
     ui::SaveForm* getSaveForm() noexcept { return saveForm.get(); }
     ui::PresetBrowser* getPresetBrowser() noexcept { return presetBrowser.get(); }
@@ -84,6 +86,7 @@ public:
     void openSaveForm (bool saveAs);
     void openPresetBrowser();
     void openCaptureTray();
+    void openGeneratePanel();
     void openSettings();
     void openAbout();
     void showMessage (const juce::String& text, bool isError);
@@ -115,6 +118,10 @@ public:
     // [MSG] Morph (UI.md §9.17): whether there is a sound B, and the second
     // ring on every knob showing what Morph sends. The timer calls it; tests too.
     void updateMorph();
+
+    // [MSG] One frame of the Generate panel and the modules' padlocks. The
+    // timer calls it; tests too.
+    void updateGeneration (bool showing, double seconds);
 
     // [MSG] Sound B from the current sound, from a preset, or none.
     void setSoundBFromCurrent();
@@ -193,6 +200,7 @@ private:
     ui::OutputPanel output;
     ui::CaptureWidget captureWidget;
     ui::PerformPanel performPanel;
+    std::unique_ptr<ui::GeneratePanel> generatePanel;
     std::unique_ptr<ui::CaptureTrayView> captureTray;
     juce::Label status;
     ui::Toast toast;
