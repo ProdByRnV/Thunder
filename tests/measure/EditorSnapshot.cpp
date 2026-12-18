@@ -48,6 +48,15 @@ TEST_CASE ("Editor snapshot", "[.][editorshot]")
     e.selectModule (2);
     save (e, "module2-200", 2.0f);
 
+    // Time reversing by the beat.
+    {
+        auto* reverse = processor.getValueTreeState().getParameter ("timeReverse");
+        reverse->setValueNotifyingHost (reverse->convertTo0to1 (1.0f));
+        e.selectModule (1);
+        save (e, "time-reverse", 1.0f);
+        reverse->setValueNotifyingHost (0.0f);
+    }
+
     // Space with its pre-delay synced.
     processor.getValueTreeState().getParameter ("spacePreDelaySync")->setValueNotifyingHost (1.0f);
     e.selectModule (4);

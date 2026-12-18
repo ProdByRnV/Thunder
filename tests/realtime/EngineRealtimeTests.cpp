@@ -293,6 +293,8 @@ TEST_CASE ("Switching every module, Output Mode, Mix and the gains, and a reset,
                 snapshot.set (ParamId::hpFreq, 20.0f + static_cast<float> (chunk % 50) * 39.0f);
                 snapshot.set (ParamId::toneMidFreq, 100.0f + static_cast<float> (chunk % 64) * 150.0f);
                 snapshot.set (ParamId::toneMidGain, (chunk / 37) % 3 == 0 ? 0.0f : static_cast<float> (chunk % 25) - 12.0f);
+                snapshot.set (ParamId::timeOn, (chunk / 23) % 2 == 0 ? 1.0f : 0.0f);
+                snapshot.set (ParamId::timeReverse, static_cast<float> ((chunk / 17) % 3));
                 snapshot.set (ParamId::spacePreDelaySync, (chunk / 29) % 2 == 0 ? 1.0f : 0.0f);
                 snapshot.set (ParamId::spacePreDelayNote, static_cast<float> (chunk % 9));
                 snapshot.set (ParamId::widthAmount, static_cast<float> (chunk % 201));

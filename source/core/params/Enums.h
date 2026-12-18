@@ -137,6 +137,16 @@ enum class HalftimeSpeed
 inline constexpr std::array<std::string_view, 2> kHalftimeSpeedNames{"1/2", "1/4"};
 static_assert (kHalftimeSpeedNames.size() == enumIndex (HalftimeSpeed::Quarter) + 1);
 
+// Time's reverse (FR-TIME-004): each beat or bar plays the one before it backwards.
+enum class TimeReverse
+{
+    Off,
+    Beat,
+    Bar
+};
+inline constexpr std::array<std::string_view, 3> kTimeReverseNames{"Off", "Beat", "Bar"};
+static_assert (kTimeReverseNames.size() == enumIndex (TimeReverse::Bar) + 1);
+
 // The one synced rate list every tempo-synced choice uses (PRD §9.13, DEC-021).
 // D = dotted (1.5 × as long), T = triplet (2/3 as long).
 enum class SyncedRate

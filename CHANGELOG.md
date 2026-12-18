@@ -5,6 +5,12 @@ Each release's notes on GitHub are taken from its section below.
 
 ## Unreleased
 
+- **Reverse in Time:** play the layer backwards, a beat or a bar at a time, in step with your song. Each beat (or bar) is the one before it played backwards, joined with the same Smooth as Halftime. It's off unless you choose it.
+
+## 2.1.0
+
+A mid band in Tone, pre-delay in time with your song, cleanup of old captures if you want it, and the whole plugin from the keyboard. Projects and presets from 1.0 and 2.0 sound as before.
+
 - **Mid band in Tone:** boost or cut the layer around a frequency you choose, up to 12 dB either way: a little presence, or a dip that leaves room for a vocal. Set it with the Mid freq and Mid gain knobs, or drag the middle handle on the filter curve. It starts at 0 dB, so your projects and presets sound as before.
 - **Pre-delay in time with your song:** tick Sync above the Pre-delay knob in Space to set the gap before the reverb as a note value (1/4 to 1/16, dotted or triplet). It follows your song's tempo.
 - **Old captures cleaned up, if you want:** in Settings, Delete old captures can move captures older than 7, 30 or 90 days to the Recycle Bin (Trash). It's off unless you choose it, and only Thunder's own captures go.

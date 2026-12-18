@@ -35,6 +35,7 @@ void TimeModule::prepare (const PrepareSpec& spec)
     matchLength = std::max (1, static_cast<int> (std::lround (kMatchSeconds * sampleRate)));
     matchStep = std::max (1, static_cast<int> (std::lround (sampleRate / kMatchRate)));
     maxSegmentSamples = static_cast<std::int64_t> (kMaxSegmentSeconds * sampleRate);
+    maxReverseSamples = static_cast<std::int64_t> (kMaxReverseSeconds * sampleRate);
 
     // A periodic Hann window: two of them, half a window apart, sum to exactly 1.
     window.resize (static_cast<std::size_t> (grainLength));
@@ -86,6 +87,8 @@ void TimeModule::process (juce::dsp::AudioBlock<float>& block, const ProcessCont
 
     const auto& p = context.params;
     const auto speed = speedFor (p.getChoice<params::HalftimeSpeed> (ParamId::halftimeSpeed));
+    const auto reverse = p.getChoice<params::TimeReverse> (ParamId::timeReverse);
+    const auto reversing = reverse != params::TimeReverse::Off;
     const auto smooth = std::clamp (p.get (ParamId::halftimeSmooth) / 100.0, 0.0, 1.0);
 
     // Where the bar lines fall in this chunk (at most one: a chunk is far
@@ -113,17 +116,35 @@ void TimeModule::process (juce::dsp::AudioBlock<float>& block, const ProcessCont
     else if (const auto toNext = std::ceil (barSamples - intoBar - 1.0e-6); toNext < numSamples)
         barLineAt = std::max (0, static_cast<int> (toNext));
 
+    // Reversing by the beat, segments start on the beat lines too (a beat is
+    // the meter's note value: a quarter in 4/4, an eighth in 6/8).
+    auto segmentSamples = barSamples;
+    auto lineAt = barLineAt;
+    if (reverse == params::TimeReverse::Beat)
+    {
+        const auto denominator = std::max (1, context.transport.timeSigDenominator);
+        segmentSamples = std::min (barSamples, 4.0 / denominator * position.samplesPerQuarter);
+        const auto intoBeat = std::fmod (intoBar, segmentSamples);
+        if (jumped || intoBeat < 1.0 - 1.0e-9)
+            lineAt = 0;
+        else if (const auto toNext = std::ceil (segmentSamples - intoBeat - 1.0e-6); toNext < numSamples)
+            lineAt = std::max (0, static_cast<int> (toNext));
+        else
+            lineAt = -1;
+    }
+    const auto longest = reversing ? maxReverseSamples : maxSegmentSamples;
+
     const auto fadeSamples =
-        std::min (kMinFadeSeconds * sampleRate + smooth * kMaxFadeShare * barSamples, 0.5 * barSamples);
+        std::min (kMinFadeSeconds * sampleRate + smooth * kMaxFadeShare * segmentSamples, 0.5 * segmentSamples);
 
     for (int i = 0; i < numSamples; ++i)
     {
         const auto now = chunkStart + i;
         const auto& current = voices[static_cast<std::size_t> (live)];
 
-        const auto newSegment = !current.active || i == barLineAt || now - current.segmentStart >= maxSegmentSamples;
+        const auto newSegment = !current.active || i == lineAt || now - current.segmentStart >= longest;
         if (newSegment && now != lastSegmentStart)
-            startSegment (now, speed, fadeSamples);
+            startSegment (now, speed, reversing, fadeSamples);
 
         float left = 0.0f, right = 0.0f;
         renderSample (now, left, right);
@@ -133,7 +154,7 @@ void TimeModule::process (juce::dsp::AudioBlock<float>& block, const ProcessCont
     }
 }
 
-void TimeModule::startSegment (std::int64_t now, double speed, double crossfadeSamples) noexcept
+void TimeModule::startSegment (std::int64_t now, double speed, bool reverse, double crossfadeSamples) noexcept
 {
     auto& previous = voices[static_cast<std::size_t> (live)];
     if (previous.active)
@@ -158,6 +179,7 @@ void TimeModule::startSegment (std::int64_t now, double speed, double crossfadeS
 
     auto& voice = voices[static_cast<std::size_t> (live)];
     voice.active = true;
+    voice.reverse = reverse;
     voice.segmentStart = now;
     voice.speed = speed;
 
@@ -207,13 +229,26 @@ void TimeModule::addVoice (Voice& voice, double level, std::int64_t now, float& 
 
 void TimeModule::renderVoice (Voice& voice, std::int64_t now, float& left, float& right) noexcept
 {
+    const auto last = numChannels - 1;
+    if (voice.reverse)
+    {
+        // The previous segment, backwards. Before anything was heard (or older
+        // than what is held) it is silence.
+        const auto index = voice.segmentStart - 1 - (now - voice.segmentStart);
+        if (index >= history.getOldestIndex())
+        {
+            left += history.read (0, index);
+            right += history.read (last, index);
+        }
+        return;
+    }
+
     if (voice.current.age >= hop)
     {
         voice.previous = voice.current;
         voice.current = {chooseSource (voice, now), 0};
     }
 
-    const auto last = numChannels - 1;
     for (const auto* grain : {&voice.previous, &voice.current})
     {
         const auto w = window[static_cast<std::size_t> (grain->age)];

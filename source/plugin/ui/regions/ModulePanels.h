@@ -137,7 +137,10 @@ private:
     void layoutBody (juce::Rectangle<int> area) override;
 
     SegmentedControl& speed;
+    SegmentedControl& reverse;
     ThunderKnob& smooth;
+    juce::Label reverseCaption;
+    ParameterWatcher reverseWatcher; // Speed rests while reversing
 };
 
 class GrainsPanel final : public ModulePanel

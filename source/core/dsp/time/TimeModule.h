@@ -47,10 +47,22 @@ namespace thunder::dsp
 // - Speed changes apply from the next segment.
 // - Bars longer than 8 s (very slow tempos) are cut into 8 s segments; that
 //   bounds the history the module keeps.
+//
+// Reverse (FR-TIME-004; PRD DEC-086), in place of Halftime while it is on:
+// segments are beats or bars, and each plays the one before it backwards (to
+// play a beat backwards it has to have been heard, so it can't be the beat
+// itself without latency). t samples into a segment you hear what came in t + 1
+// samples before its start. Reversed audio needs no grains: it is the input,
+// read the other way. The same crossfades join the segments (an eighth of the
+// segment at Smooth 100%). Reading backwards ages the audio twice as fast, so
+// reversed segments are at most 4 s long (bars slower than 60 BPM in 4/4 are
+// cut) and the history stays the size it was. Reverse, like Speed, changes from
+// the next segment.
 class TimeModule final : public Module
 {
 public:
     static constexpr double kMaxSegmentSeconds = 8.0;
+    static constexpr double kMaxReverseSeconds = 4.0;
 
     void prepare (const PrepareSpec& spec) override;
     void reset() noexcept override;
@@ -75,12 +87,13 @@ private:
     struct Voice
     {
         bool active = false;
+        bool reverse = false; // plays the previous segment backwards
         std::int64_t segmentStart = 0;
         double speed = 0.5;
         Grain current, previous;
     };
 
-    void startSegment (std::int64_t now, double speed, double crossfadeSamples) noexcept;
+    void startSegment (std::int64_t now, double speed, bool reverse, double crossfadeSamples) noexcept;
     void renderSample (std::int64_t now, float& left, float& right) noexcept;
     void addVoice (Voice& voice, double level, std::int64_t now, float& left, float& right) noexcept;
     void renderVoice (Voice& voice, std::int64_t now, float& left, float& right) noexcept;
@@ -100,6 +113,7 @@ private:
     int matchLength = 1;
     int matchStep = 1;
     std::int64_t maxSegmentSamples = 1;
+    std::int64_t maxReverseSamples = 1;
 
     std::array<Voice, 2> voices;
     int live = 0;              // the voice of the current segment

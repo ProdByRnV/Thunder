@@ -93,7 +93,7 @@ inline constexpr std::array<GroupDef, 12> kGroupDefs{{
 }};
 
 // JUCE parameter version hint for a Thunder release: v0.5 → 5, v1.0 → 100,
-// v2.0 → 200, v2.1 → 201. Hosts (AU in particular) use it to tell parameters added in a
+// v2.0 → 200, v2.1 → 201, v2.2 → 202. Hosts (AU in particular) use it to tell parameters added in a
 // later release apart from the original set, so it must only ever increase.
 constexpr int versionHint (int major, int minor) noexcept
 {
@@ -104,10 +104,11 @@ inline constexpr int kReleaseV0_5 = versionHint (0, 5);
 inline constexpr int kReleaseV1_0 = versionHint (1, 0);
 inline constexpr int kReleaseV2_0 = versionHint (2, 0);
 inline constexpr int kReleaseV2_1 = versionHint (2, 1);
+inline constexpr int kReleaseV2_2 = versionHint (2, 2);
 
 // The releases that added parameters after v1.0, in order. Each one's come
 // after all earlier ones', in host groups of their own (PRD DEC-076, DEC-080).
-inline constexpr std::array<int, 2> kLaterReleases{kReleaseV2_0, kReleaseV2_1};
+inline constexpr std::array<int, 3> kLaterReleases{kReleaseV2_0, kReleaseV2_1, kReleaseV2_2};
 
 // Which block of the parameter list a version hint belongs to: 0 for v1.0 and
 // before, then 1, 2… for each of kLaterReleases; −1 for any other hint.
@@ -227,9 +228,11 @@ enum class ParamId : int
     spacePreDelayNote,
     toneMidFreq, // Tone (§9.8)
     toneMidGain,
+    // ---- v2.2: after everything in v2.1 ----
+    timeReverse, // Time (§9.4)
 };
 
-inline constexpr std::size_t kNumParams = static_cast<std::size_t> (ParamId::toneMidGain) + 1;
+inline constexpr std::size_t kNumParams = static_cast<std::size_t> (ParamId::timeReverse) + 1;
 
 constexpr std::size_t toIndex (ParamId id) noexcept
 {
@@ -326,10 +329,17 @@ constexpr ParamDef v2_0 (ParamDef d) noexcept
     return d;
 }
 
-// ... and one that first ships in v2.1.
+// ... one that first ships in v2.1 ...
 constexpr ParamDef v2_1 (ParamDef d) noexcept
 {
     d.versionHint = kReleaseV2_1;
+    return d;
+}
+
+// ... and one that first ships in v2.2.
+constexpr ParamDef v2_2 (ParamDef d) noexcept
+{
+    d.versionHint = kReleaseV2_2;
     return d;
 }
 } // namespace detail
@@ -461,6 +471,11 @@ inline constexpr std::array<ParamDef, kNumParams> kParamDefs {{
     // ---- Tone (§9.8) -----------------------------------------------------------------------------------------------
     detail::v2_1 (detail::floatParam  (ParamId::toneMidFreq, "toneMidFreq", "Mid Freq", Group::Tone, 100.0f, 10000.0f, 1000.0f, Unit::Hertz, Taper::Log)),
     detail::v2_1 (detail::floatParam  (ParamId::toneMidGain, "toneMidGain", "Mid Gain", Group::Tone, -12.0f, 12.0f, 0.0f, Unit::Decibels)),
+
+    // ==== v2.2: after everything in v2.1, in group order again =======================================================
+
+    // ---- Time (§9.4) -----------------------------------------------------------------------------------------------
+    detail::v2_2 (detail::choiceParam (ParamId::timeReverse, "timeReverse", "Reverse", Group::Time, kTimeReverseNames, TimeReverse::Off)),
 }};
 // clang-format on
 

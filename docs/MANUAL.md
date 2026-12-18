@@ -91,14 +91,15 @@ Shift and mode changes glide, so you can switch them while playing.
 
 ### Time
 
-Halftime in step with your song. [Off]
+Halftime or reverse in step with your song. [Off]
 
 | Control | What it does | Range [default] |
 |---|---|---|
 | Halftime | Plays the first half (1/2) or first quarter (1/4) of each bar across the whole bar, at the same pitch. | 1/2, 1/4 [1/2] |
-| Smooth | Softens the jump at each bar line. | 0–100% [30%] |
+| Reverse | Plays the layer backwards, a beat or a bar at a time, instead of Halftime. Each beat (or bar) is the one before it played backwards: to play a beat backwards, Thunder has to hear it first. | Off, Beat, Bar [Off] |
+| Smooth | Softens the jump at each bar line (or beat, while reversing). | 0–100% [30%] |
 
-Time adds no latency and follows your song's bars.
+Time adds no latency and follows your song's bars. A beat is the note value of your time signature: a quarter in 4/4, an eighth in 6/8. At tempos below 60 BPM (in 4/4) a reversed bar plays in 4-second pieces.
 
 ### Grains
 

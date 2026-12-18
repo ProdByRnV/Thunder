@@ -76,6 +76,9 @@ juce::String describe (ParamId id)
                    "slower feel.";
         case ParamId::halftimeSmooth:
             return "Softens the jump at the start of each bar.";
+        case ParamId::timeReverse:
+            return "Plays each beat or bar of the layer backwards, in time with your song (each one plays the one "
+                   "before it). Off for Halftime.";
 
         // Grains
         case ParamId::grainOn:

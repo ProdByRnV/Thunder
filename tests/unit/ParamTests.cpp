@@ -40,13 +40,15 @@ bool parsesTo (ParamId id, const juce::String& typed, float expected)
 
 TEST_CASE ("The parameter table holds every parameter, each with its release", "[unit][params]")
 {
-    // v0.5's 39, v1.0's 36 and v2.0's (PRD §9.3–§9.11, §9.14). `timeReverse` stays
-    // reserved and `quality`/`keyAutoDetect` aren't host parameters (DEC-050).
+    // v0.5's 39, v1.0's 36, then each later release's (PRD §9.3–§9.11, §9.14).
+    // `timeReverse`, reserved since v1.0, arrives in v2.2; `quality` and
+    // `keyAutoDetect` aren't host parameters (DEC-050).
     const std::array<std::string_view, 9> v2_0{"pitchBOn",       "pitchBMode",      "pitchBOctave",
                                                "pitchBInterval", "pitchBDirection", "pitchBSemitones",
                                                "pitchBFine",     "pitchBLevel",     "shapeCustom"};
     const std::array<std::string_view, 4> v2_1{"spacePreDelaySync", "spacePreDelayNote", "toneMidFreq", "toneMidGain"};
-    CHECK (kNumParams == 75u + v2_0.size() + v2_1.size());
+    const std::array<std::string_view, 1> v2_2{"timeReverse"};
+    CHECK (kNumParams == 75u + v2_0.size() + v2_1.size() + v2_2.size());
 
     // v1.0's keep their places: what comes later goes behind them.
     CHECK (toIndex (ParamId::variationAmount) == 74u);
@@ -75,8 +77,12 @@ TEST_CASE ("The parameter table holds every parameter, each with its release", "
         const auto isV1_0 = std::find (v1_0.begin(), v1_0.end(), def.id) != v1_0.end();
         const auto isV2_0 = std::find (v2_0.begin(), v2_0.end(), def.id) != v2_0.end();
         const auto isV2_1 = std::find (v2_1.begin(), v2_1.end(), def.id) != v2_1.end();
-        CHECK (def.versionHint ==
-               (isV2_1 ? kReleaseV2_1 : isV2_0 ? kReleaseV2_0 : isV1_0 ? kReleaseV1_0 : kReleaseV0_5));
+        const auto isV2_2 = std::find (v2_2.begin(), v2_2.end(), def.id) != v2_2.end();
+        CHECK (def.versionHint == (isV2_2   ? kReleaseV2_2
+                                   : isV2_1 ? kReleaseV2_1
+                                   : isV2_0 ? kReleaseV2_0
+                                   : isV1_0 ? kReleaseV1_0
+                                            : kReleaseV0_5));
         CHECK (def.automatable);
 
         if (def.kind == Kind::Choice)
@@ -87,7 +93,7 @@ TEST_CASE ("The parameter table holds every parameter, each with its release", "
 
     for (const auto id : v1_0)
         CHECK (findParam (id).has_value());
-    CHECK_FALSE (findParam ("timeReverse").has_value());
+    CHECK (findParam ("timeReverse") == ParamId::timeReverse);
     CHECK_FALSE (findParam ("noSuchParameter").has_value());
 }
 
@@ -124,6 +130,7 @@ TEST_CASE ("Parameter defaults follow the PRD", "[unit][params]")
         CHECK_FALSE (defaults.isOn (id));
     CHECK (defaults.isOn (ParamId::grainScaleLock));
     CHECK (defaults.getChoice<HalftimeSpeed> (ParamId::halftimeSpeed) == HalftimeSpeed::Half);
+    CHECK (defaults.getChoice<TimeReverse> (ParamId::timeReverse) == TimeReverse::Off); // Halftime, as before
     CHECK_THAT (defaults.get (ParamId::halftimeSmooth), WithinAbs (30.0, 1e-6));
     CHECK_THAT (defaults.get (ParamId::staticAmount), WithinAbs (30.0, 1e-6));
     CHECK_THAT (defaults.get (ParamId::staticRate), WithinAbs (0.5, 1e-6));

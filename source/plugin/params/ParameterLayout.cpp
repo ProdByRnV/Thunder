@@ -74,8 +74,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
 
     // Hosts list parameters in this order, and some remember them by their
     // place in it: what each later release adds comes in groups of its own
-    // after all earlier ones' (v2.0's groups end in "2", v2.1's in "21").
-    static constexpr std::array<const char*, kLaterReleases.size() + 1> suffixes{"", "2", "21"};
+    // after all earlier ones' (v2.0's groups end in "2", v2.1's in "21", v2.2's in "22").
+    static constexpr std::array<const char*, kLaterReleases.size() + 1> suffixes{"", "2", "21", "22"};
     for (std::size_t block = 0; block < suffixes.size(); ++block)
         for (const auto& group : kGroupDefs)
         {

@@ -297,14 +297,27 @@ void PitchPanel::layoutBody (juce::Rectangle<int> area)
 TimePanel::TimePanel (juce::AudioProcessorValueTreeState& state)
     : ModulePanel (state, "Time", ParamId::timeOn)
     , speed (addSegmented (ParamId::halftimeSpeed))
+    , reverse (addSegmented (ParamId::timeReverse))
     , smooth (addKnob (ParamId::halftimeSmooth, "Smooth"))
+    , reverseWatcher (state, ParamId::timeReverse,
+                      [this] (float r)
+                      {
+                          // Reverse plays in place of Halftime: its speed has nothing to do.
+                          speed.setEnabled (juce::roundToInt (r) == 0);
+                      })
 {
+    setUpCaption (reverseCaption, "REVERSE");
+    reverseCaption.setJustificationType (juce::Justification::centredRight);
+    body.addAndMakeVisible (reverseCaption);
 }
 
 void TimePanel::layoutBody (juce::Rectangle<int> area)
 {
-    speed.setBounds (
-        area.removeFromTop (size::controlHeight).withWidth (speed.getNumSegments() * size::segmentedSegment));
+    // Halftime's speed, then Reverse with its caption before it.
+    auto row = area.removeFromTop (size::controlHeight);
+    speed.setBounds (row.withWidth (speed.getNumSegments() * size::segmentedSegment));
+    reverseCaption.setBounds (cell (row, 1).withTrimmedRight (space::s2));
+    reverse.setBounds (cell (row, 2).withWidth (reverse.getNumSegments() * size::segmentedSegment));
     area.removeFromTop (space::s3);
     smooth.setBounds (
         knobIn (cell (area.removeFromTop (knobHeight (ThunderKnob::Size::medium)), 0), ThunderKnob::Size::medium));

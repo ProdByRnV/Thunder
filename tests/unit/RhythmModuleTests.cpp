@@ -371,6 +371,124 @@ TEST_CASE ("Halftime is the same for any chunk size", "[unit][rhythm][time]")
     CHECK (worst < 1.0e-6f);
 }
 
+// ---- Time: Reverse (FR-TIME-004) --------------------------------------------------------------------------------
+
+namespace
+{
+ParamSnapshot reverseSettings (params::TimeReverse reverse, float smooth)
+{
+    auto p = timeSettings (params::HalftimeSpeed::Half, smooth);
+    test::setChoice (p, ParamId::timeReverse, reverse);
+    return p;
+}
+} // namespace
+
+TEST_CASE ("Reverse plays each beat or bar as the one before it, backwards", "[unit][rhythm][time][reverse]")
+{
+    const auto input = test::whiteNoise (kRate, 3.0 * kBar / kRate);
+    for (const auto& [reverse, segment] : {std::pair{params::TimeReverse::Beat, kBeat},
+                                           std::pair{params::TimeReverse::Bar, kBar}})
+    {
+        INFO ((segment == kBeat ? "beat" : "bar"));
+        dsp::TimeModule time;
+        time.prepare ({kRate, 256, 2});
+        const auto out = runPlaying (time, input, reverseSettings (reverse, 0.0f), playingAt (0.0));
+
+        // Nothing came before the first: silence.
+        CHECK (rms (out, 200, segment - 200) < 1.0e-9);
+
+        // After the 2 ms join, sample for sample: t into a segment is what came
+        // t + 1 samples before it.
+        int wrong = 0;
+        for (std::size_t start = segment; start + segment <= input.size(); start += segment)
+            for (std::size_t t = 200; t < segment - 200; ++t)
+                if (!juce::exactlyEqual (out[start + t], input[start - 1 - t]))
+                    ++wrong;
+        CHECK (wrong == 0);
+        CHECK (time.getSegmentsStarted() == static_cast<std::int64_t> (input.size() / segment));
+    }
+}
+
+TEST_CASE ("Reversed segments join without clicks and follow the meter", "[unit][rhythm][time][reverse]")
+{
+    // A low tone: each join crossfades two unrelated phases.
+    const auto tone = test::sine (110.0, kRate, 2.0 * kBar / kRate);
+    for (const auto smooth : {0.0f, 50.0f, 100.0f})
+    {
+        dsp::TimeModule time;
+        time.prepare ({kRate, 256, 2});
+        const auto out = runPlaying (time, tone, reverseSettings (params::TimeReverse::Beat, smooth), playingAt (0.0));
+        auto step = 0.0f;
+        for (std::size_t i = kBeat + 1; i < out.size(); ++i)
+            step = std::max (step, std::abs (out[i] - out[i - 1]));
+        INFO ("Smooth " << smooth << ": largest step " << step);
+        CHECK (step < 0.02f); // the tone's own is 0.0072
+        CHECK (test::allFinite (out));
+    }
+
+    // In 6/8 a beat is an eighth: six to the bar.
+    {
+        dsp::TimeModule time;
+        time.prepare ({kRate, 256, 2});
+        auto start = playingAt (0.0, 6);
+        start.timeSigDenominator = 8;
+        start.ppqLastBarStart = 0.0;
+        runPlaying (time, std::vector<float> (static_cast<std::size_t> (3.0 * kBeat), 0.1f),
+                    reverseSettings (params::TimeReverse::Beat, 0.0f), start);
+        CHECK (time.getSegmentsStarted() == 6); // 3 quarters = 6 eighths
+    }
+
+    // Bars longer than 4 s (here 6 s, at 40 BPM) reverse in 4 s pieces.
+    {
+        dsp::TimeModule time;
+        time.prepare ({kRate, 256, 2});
+        auto start = playingAt (0.0);
+        start.bpm = 40.0;
+        runPlaying (time, std::vector<float> (static_cast<std::size_t> (6.0 * kRate), 0.1f),
+                    reverseSettings (params::TimeReverse::Bar, 0.0f), start);
+        CHECK (time.getSegmentsStarted() == 2); // 0 s and 4 s
+    }
+}
+
+TEST_CASE ("Reverse is the same for any chunk size, and switches at the next segment",
+           "[unit][rhythm][time][reverse]")
+{
+    const auto input = barTones (2, 0.5, 440.0, 550.0);
+    const auto settings = reverseSettings (params::TimeReverse::Beat, 40.0f);
+
+    dsp::TimeModule a, b;
+    a.prepare ({kRate, 256, 2});
+    b.prepare ({kRate, 256, 2});
+    const auto big = runPlaying (a, input, settings, playingAt (0.0), 256);
+    const auto small = runPlaying (b, input, settings, playingAt (0.0), 37);
+    float worst = 0.0f;
+    for (std::size_t i = 0; i < big.size(); ++i)
+        worst = std::max (worst, std::abs (big[i] - small[i]));
+    CHECK (worst < 1.0e-6f);
+
+    // Switched on mid-beat, it starts with the next beat; until then, Halftime.
+    dsp::TimeModule time;
+    time.prepare ({kRate, 256, 2});
+    const auto noise = test::whiteNoise (kRate, 1.0);
+    const auto off = timeSettings (params::HalftimeSpeed::Half, 0.0f);
+    std::vector<float> left = noise, right = noise;
+    auto transport = playingAt (0.0);
+    for (std::size_t from = 0; from < noise.size(); from += 256)
+    {
+        float* channels[] = {left.data() + from, right.data() + from};
+        juce::dsp::AudioBlock<float> block (channels, 2, std::min<std::size_t> (256, noise.size() - from));
+        const auto& s = from < kBeat / 2 ? off : settings;
+        time.process (block, ProcessContext{transport, s});
+        transport = transport.advancedBy (256, kRate);
+    }
+    // Into the first beat, Halftime: the input plays at half speed from the bar's start.
+    CHECK (time.getSegmentsStarted() == static_cast<std::int64_t> (noise.size() / kBeat));
+    int reversed = 0;
+    for (std::size_t t = 2000; t < kBeat - 2000; ++t)
+        reversed += juce::exactlyEqual (left[kBeat + t], noise[kBeat - 1 - t]) ? 1 : 0;
+    CHECK (reversed > static_cast<int> (kBeat) / 2); // the second beat is the first, backwards
+}
+
 // ---- Shape ---------------------------------------------------------------------------------------------------------
 
 TEST_CASE ("The shapes over one cycle", "[unit][rhythm][shape]")
