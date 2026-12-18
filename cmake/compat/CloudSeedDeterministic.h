@@ -9,10 +9,28 @@
 // small generator that Thunder reseeds, on the constructing thread, before it
 // builds each reverb, so every reverb starts from the same phases.
 
+#include <cmath>
 #include <cstdint>
+#include <vector>
 
 namespace Cloudseed
 {
+// The sample rate the next reverb is built for. Upstream sizes every delay for
+// 192 kHz whatever the rate (about 65 MB a reverb); Thunder sizes them for
+// this rate instead, the same length in seconds, set before building it.
+inline int& ThunderDelayRate()
+{
+    static thread_local int rate = 192000;
+    return rate;
+}
+
+// A delay that upstream holds `samplesAt192k` samples: the same length at the
+// rate set above, with a little to spare.
+inline int ThunderDelaySamples (int samplesAt192k)
+{
+    return static_cast<int> (std::ceil (static_cast<double> (samplesAt192k) * ThunderDelayRate() / 192000.0)) + 16;
+}
+
 inline std::uint32_t& ThunderPhaseSeed()
 {
     static thread_local std::uint32_t state = 1;
@@ -21,7 +39,7 @@ inline std::uint32_t& ThunderPhaseSeed()
 
 // While set, ClearBuffers() leaves the large delay memory as it is and only
 // resets the small state (modulation phases). Thunder sets it while resetting a
-// reverb that is already silent, where zeroing 2 s of 192 kHz memory per line
+// reverb that is already silent, where zeroing 2 s of memory per line
 // would only cost time (PRD DEC-043).
 inline bool& ThunderSkipDelayZeroing()
 {

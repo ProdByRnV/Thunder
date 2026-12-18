@@ -152,21 +152,19 @@ void SpaceModule::prepare (const PrepareSpec& spec)
     const auto sampleRate = static_cast<int> (std::lround (spec.sampleRate));
     sampleRateHz = spec.sampleRate;
 
-    // CloudSeed allocates its delay memory up front, once.
-    if (reverb == nullptr)
+    // CloudSeed allocates its delay memory when it is built, sized for the
+    // rate (Thunder's patch), so a new rate builds it again.
+    if (reverb == nullptr || sampleRate != preparedSampleRate)
     {
         // Every reverb starts its modulation from the same phases, so every
         // instance (and every reopened session) sounds the same. See
         // cmake/compat/CloudSeedDeterministic.h.
         Cloudseed::ThunderPhaseSeed() = 1;
+        Cloudseed::ThunderDelayRate() = sampleRate;
+        reverb.reset();
         reverb = std::make_unique<Cloudseed::ReverbController> (sampleRate);
         for (const auto& setting : kCloudSettings)
             reverb->SetParameter (setting.id, setting.value);
-    }
-
-    if (sampleRate != preparedSampleRate)
-    {
-        reverb->SetSamplerate (sampleRate);
         preparedSampleRate = sampleRate;
     }
 
@@ -198,8 +196,8 @@ void SpaceModule::prepare (const PrepareSpec& spec)
 
 void SpaceModule::reset() noexcept
 {
-    // Clearing CloudSeed's delay lines takes 7–10 ms (they are sized for 2 s
-    // at 192 kHz whatever the rate). When the reverb has been quiet long enough
+    // Clearing CloudSeed's delay lines takes a few milliseconds (2 s of memory
+    // per line, 7–10 ms at 192 kHz). When the reverb has been quiet long enough
     // there is nothing to clear, which is the usual case: tails die out while
     // the transport is stopped (PRD DEC-043).
     // Either way the modulation returns to its start (Thunder's CloudSeed patch),

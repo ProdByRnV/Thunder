@@ -20,6 +20,7 @@ Each release's notes on GitHub are taken from its section below.
   - Right-click to start from one of the built-in shapes, or to undo.
   - You hear the shape while you draw it. It is saved with your project and your presets, and Morph, Generate's locks and its Undo take it along.
   - The panel shows the shape larger than before, next to the controls.
+- Thunder uses about a third of the memory it did at 44.1 and 48 kHz (around 30 MB for each instance after the first), opens a little faster, and needs far less memory while it makes layers. It sounds exactly the same.
 - The **source strip** now describes the melody under its name: its lowest and highest note, how many notes start each second, whether its tone is dark, warm or bright and its attacks soft, firm or sharp, and its loudness in LUFS. Hover over the strip to read it in full.
 
 ## 1.0.0

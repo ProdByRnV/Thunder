@@ -182,6 +182,43 @@ TEST_CASE ("A project saved before v1.0 opens with its sound and settings", "[un
     CHECK_THAT (valueOf (reopened, ParamId::mix), WithinAbs (70.0, 1e-3));
 }
 
+TEST_CASE ("A project saved by Thunder 1.0.0 opens with every setting it had", "[unit][plugin][state]")
+{
+    // tests/fixtures/state/state_1.0.0.bin was saved by Thunder 1.0.0 with the
+    // factory preset Broken Signal loaded (QA-STATE-001).
+    juce::MemoryBlock saved;
+    REQUIRE (juce::File (THUNDER_TEST_FIXTURES).getChildFile ("state/state_1.0.0.bin").loadFileAsData (saved));
+    const auto tree = state::readBinaryState (saved.getData(), saved.getSize());
+    REQUIRE (tree.isValid());
+    REQUIRE (tree.getProperty ("pluginVersion").toString() == "1.0.0");
+    const auto parameters = tree.getChildWithName (state::ids::parameters);
+
+    ThunderProcessor processor;
+    processor.setStateInformation (saved.getData(), static_cast<int> (saved.getSize()));
+    CHECK_FALSE (processor.lastLoadWasFromNewerVersion());
+    CHECK (processor.getSessionState().presetName == "Broken Signal");
+
+    // Every setting it saved, as it saved it; everything added since at its default.
+    for (const auto& def : params::kParamDefs)
+    {
+        INFO (std::string (def.id));
+        const auto saved1_0 =
+            parameters.getChildWithProperty (state::ids::parameterId, juce::String (std::string (def.id)));
+        const auto tolerance = 1e-4 * (def.max - def.min);
+        if (def.versionHint > params::kReleaseV1_0)
+        {
+            CHECK_FALSE (saved1_0.isValid());
+            CHECK_THAT (valueOf (processor, def.param), WithinAbs (def.def, tolerance));
+        }
+        else
+        {
+            REQUIRE (saved1_0.isValid());
+            CHECK_THAT (valueOf (processor, def.param),
+                        WithinAbs (static_cast<double> (saved1_0.getProperty (state::ids::parameterValue)), tolerance));
+        }
+    }
+}
+
 TEST_CASE ("A version 2 state keeps Plate and Scale Lock as saved", "[unit][plugin][state]")
 {
     juce::MemoryBlock saved;
