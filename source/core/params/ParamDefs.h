@@ -67,7 +67,8 @@ enum class Group
     Width,
     Shape,
     Duck,
-    Perform
+    Perform,
+    Chain // the modules' order (v2.3; PRD DEC-088)
 };
 
 struct GroupDef
@@ -77,7 +78,7 @@ struct GroupDef
     std::string_view name;
 };
 
-inline constexpr std::array<GroupDef, 12> kGroupDefs{{
+inline constexpr std::array<GroupDef, 13> kGroupDefs{{
     {Group::Output, "output", "Output"},
     {Group::Key, "key", "Key"},
     {Group::Pitch, "pitch", "Pitch"},
@@ -90,10 +91,11 @@ inline constexpr std::array<GroupDef, 12> kGroupDefs{{
     {Group::Shape, "shape", "Shape"},
     {Group::Duck, "duck", "Duck"},
     {Group::Perform, "perform", "Perform"},
+    {Group::Chain, "chain", "Chain"},
 }};
 
 // JUCE parameter version hint for a Thunder release: v0.5 → 5, v1.0 → 100,
-// v2.0 → 200, v2.1 → 201, v2.2 → 202. Hosts (AU in particular) use it to tell parameters added in a
+// v2.0 → 200, v2.1 → 201, v2.2 → 202, v2.3 → 203. Hosts (AU in particular) use it to tell parameters added in a
 // later release apart from the original set, so it must only ever increase.
 constexpr int versionHint (int major, int minor) noexcept
 {
@@ -105,10 +107,11 @@ inline constexpr int kReleaseV1_0 = versionHint (1, 0);
 inline constexpr int kReleaseV2_0 = versionHint (2, 0);
 inline constexpr int kReleaseV2_1 = versionHint (2, 1);
 inline constexpr int kReleaseV2_2 = versionHint (2, 2);
+inline constexpr int kReleaseV2_3 = versionHint (2, 3);
 
 // The releases that added parameters after v1.0, in order. Each one's come
 // after all earlier ones', in host groups of their own (PRD DEC-076, DEC-080).
-inline constexpr std::array<int, 3> kLaterReleases{kReleaseV2_0, kReleaseV2_1, kReleaseV2_2};
+inline constexpr std::array<int, 4> kLaterReleases{kReleaseV2_0, kReleaseV2_1, kReleaseV2_2, kReleaseV2_3};
 
 // Which block of the parameter list a version hint belongs to: 0 for v1.0 and
 // before, then 1, 2… for each of kLaterReleases; −1 for any other hint.
@@ -231,9 +234,17 @@ enum class ParamId : int
     // ---- v2.2: after everything in v2.1 ----
     timeReverse, // Time (§9.4)
     spaceSwell,  // Space (§9.7)
+    // ---- v2.3: after everything in v2.2 ----
+    chainSlot1, // Chain (§9.15): the module in each place of the chain
+    chainSlot2,
+    chainSlot3,
+    chainSlot4,
+    chainSlot5,
+    chainSlot6,
+    chainSlot7,
 };
 
-inline constexpr std::size_t kNumParams = static_cast<std::size_t> (ParamId::spaceSwell) + 1;
+inline constexpr std::size_t kNumParams = static_cast<std::size_t> (ParamId::chainSlot7) + 1;
 
 constexpr std::size_t toIndex (ParamId id) noexcept
 {
@@ -337,11 +348,31 @@ constexpr ParamDef v2_1 (ParamDef d) noexcept
     return d;
 }
 
-// ... and one that first ships in v2.2.
+// ... one that first ships in v2.2 ...
 constexpr ParamDef v2_2 (ParamDef d) noexcept
 {
     d.versionHint = kReleaseV2_2;
     return d;
+}
+
+// ... and one that first ships in v2.3.
+constexpr ParamDef v2_3 (ParamDef d) noexcept
+{
+    d.versionHint = kReleaseV2_3;
+    return d;
+}
+
+// Kept with the sound but not offered for automation.
+constexpr ParamDef notAutomatable (ParamDef d) noexcept
+{
+    d.automatable = false;
+    return d;
+}
+
+// A place in the chain: which module is there, by default the usual one.
+constexpr ParamDef chainSlot (ParamId p, std::string_view id, std::string_view name, ChainModule usual) noexcept
+{
+    return v2_3 (notAutomatable (choiceParam (p, id, name, Group::Chain, kChainModuleNames, usual)));
 }
 } // namespace detail
 
@@ -480,6 +511,17 @@ inline constexpr std::array<ParamDef, kNumParams> kParamDefs {{
 
     // ---- Space (§9.7) ----------------------------------------------------------------------------------------------
     detail::v2_2 (detail::choiceParam (ParamId::spaceSwell, "spaceSwell", "Reverse Swell", Group::Space, kSpaceSwellNames, SpaceSwell::Off)),
+
+    // ==== v2.3: after everything in v2.2 =============================================================================
+
+    // ---- Chain (§9.15) ---------------------------------------------------------------------------------------------
+    detail::chainSlot (ParamId::chainSlot1, "chainSlot1", "Chain 1", ChainModule::Pitch),
+    detail::chainSlot (ParamId::chainSlot2, "chainSlot2", "Chain 2", ChainModule::Time),
+    detail::chainSlot (ParamId::chainSlot3, "chainSlot3", "Chain 3", ChainModule::Grains),
+    detail::chainSlot (ParamId::chainSlot4, "chainSlot4", "Chain 4", ChainModule::Space),
+    detail::chainSlot (ParamId::chainSlot5, "chainSlot5", "Chain 5", ChainModule::Tone),
+    detail::chainSlot (ParamId::chainSlot6, "chainSlot6", "Chain 6", ChainModule::Width),
+    detail::chainSlot (ParamId::chainSlot7, "chainSlot7", "Chain 7", ChainModule::Shape),
 }};
 // clang-format on
 

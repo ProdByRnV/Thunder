@@ -48,7 +48,9 @@ TEST_CASE ("The parameter table holds every parameter, each with its release", "
                                                "pitchBFine",     "pitchBLevel",     "shapeCustom"};
     const std::array<std::string_view, 4> v2_1{"spacePreDelaySync", "spacePreDelayNote", "toneMidFreq", "toneMidGain"};
     const std::array<std::string_view, 2> v2_2{"timeReverse", "spaceSwell"};
-    CHECK (kNumParams == 75u + v2_0.size() + v2_1.size() + v2_2.size());
+    const std::array<std::string_view, 7> v2_3{"chainSlot1", "chainSlot2", "chainSlot3", "chainSlot4",
+                                               "chainSlot5", "chainSlot6", "chainSlot7"};
+    CHECK (kNumParams == 75u + v2_0.size() + v2_1.size() + v2_2.size() + v2_3.size());
 
     // v1.0's keep their places: what comes later goes behind them.
     CHECK (toIndex (ParamId::variationAmount) == 74u);
@@ -78,12 +80,14 @@ TEST_CASE ("The parameter table holds every parameter, each with its release", "
         const auto isV2_0 = std::find (v2_0.begin(), v2_0.end(), def.id) != v2_0.end();
         const auto isV2_1 = std::find (v2_1.begin(), v2_1.end(), def.id) != v2_1.end();
         const auto isV2_2 = std::find (v2_2.begin(), v2_2.end(), def.id) != v2_2.end();
-        CHECK (def.versionHint == (isV2_2   ? kReleaseV2_2
+        const auto isV2_3 = std::find (v2_3.begin(), v2_3.end(), def.id) != v2_3.end();
+        CHECK (def.versionHint == (isV2_3   ? kReleaseV2_3
+                                   : isV2_2 ? kReleaseV2_2
                                    : isV2_1 ? kReleaseV2_1
                                    : isV2_0 ? kReleaseV2_0
                                    : isV1_0 ? kReleaseV1_0
                                             : kReleaseV0_5));
-        CHECK (def.automatable);
+        CHECK (def.automatable == (def.group != Group::Chain)); // an order isn't drawn as a curve
 
         if (def.kind == Kind::Choice)
             CHECK (def.numChoices() >= 2);

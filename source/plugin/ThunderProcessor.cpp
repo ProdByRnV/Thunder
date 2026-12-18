@@ -303,7 +303,16 @@ void ThunderProcessor::getStateInformation (juce::MemoryBlock& destData)
         const juce::ScopedLock lock (trayLock);
         tray = captureTray.toValueTree();
     }
-    const auto tree = state::createState (apvts.copyState(), current, THUNDER_VERSION_STRING,
+    // Each continuous parameter's own value, exactly: the parameter tree keeps
+    // it by way of 0…1 and back, which on a curved range can be a bit off, so a
+    // project saved again after opening wouldn't match itself.
+    auto parameters = apvts.copyState();
+    for (auto saved : parameters)
+        if (auto* f = dynamic_cast<juce::AudioParameterFloat*> (
+                apvts.getParameter (saved.getProperty (state::ids::parameterId).toString())))
+            saved.setProperty (state::ids::parameterValue, static_cast<double> (f->get()), nullptr);
+
+    const auto tree = state::createState (parameters, current, THUNDER_VERSION_STRING,
                                           analysisWorker.getSourceRef().toValueTree(),
                                           b ? b->toValueTree (THUNDER_VERSION_STRING) : juce::ValueTree(), tray,
                                           workbench.toValueTree(), state::shapeCurveToTree (getShapeCurve()));
@@ -326,7 +335,44 @@ void ThunderProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (!loaded)
         return;
 
+    // (A copy: the parameter tree shares what it is given and rewrites it.)
+    const auto savedParameters = loaded->parameters.createCopy();
     apvts.replaceState (loaded->parameters);
+
+    // Saved again, a project must give back exactly what it loaded. The saved
+    // values are real units; a parameter is set through 0…1, and on a curved
+    // range the nearest 0…1 value can map back a bit off the saved one. Every
+    // value Thunder saves came from some 0…1 value, so a neighbour of the
+    // nearest one gives it back exactly: use that (a continuous parameter keeps
+    // the real value it was set to, which is what is saved).
+    for (const auto& saved : savedParameters)
+    {
+        auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (
+            apvts.getParameter (saved.getProperty (state::ids::parameterId).toString()));
+        const auto* value = saved.getPropertyPointer (state::ids::parameterValue);
+        if (ranged == nullptr || value == nullptr || ranged->isDiscrete())
+            continue;
+
+        const auto wanted = static_cast<float> (static_cast<double> (*value));
+        const auto nearest = ranged->getValue();
+        if (juce::exactlyEqual (ranged->convertFrom0to1 (nearest), wanted))
+            continue;
+        auto below = nearest, above = nearest;
+        for (int step = 0; step < 8; ++step)
+        {
+            below = std::nextafter (below, 0.0f);
+            above = std::nextafter (above, 1.0f);
+            const auto exact = juce::exactlyEqual (ranged->convertFrom0to1 (below), wanted) ? below
+                             : juce::exactlyEqual (ranged->convertFrom0to1 (above), wanted) ? above
+                                                                                             : -1.0f;
+            if (exact >= 0.0f)
+            {
+                ranged->setValue (exact);
+                ranged->sendValueChangedMessageToListeners (exact);
+                break;
+            }
+        }
+    }
 
     // A host can leave a switch or choice holding an in-between raw value (a
     // switch at 0.67 reads as on). The parameter tree then counts a saved "on"

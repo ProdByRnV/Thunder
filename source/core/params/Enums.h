@@ -158,6 +158,22 @@ enum class SpaceSwell
 inline constexpr std::array<std::string_view, 3> kSpaceSwellNames{"Off", "Beat", "Bar"};
 static_assert (kSpaceSwellNames.size() == enumIndex (SpaceSwell::Bar) + 1);
 
+// The seven audio modules that can be put in any order (FR-CORE-010, PRD
+// DEC-088), in their usual order (DEC-005).
+enum class ChainModule
+{
+    Pitch,
+    Time,
+    Grains,
+    Space,
+    Tone,
+    Width,
+    Shape
+};
+inline constexpr std::array<std::string_view, 7> kChainModuleNames{"Pitch", "Time",  "Grains", "Space",
+                                                                   "Tone",  "Width", "Shape"};
+static_assert (kChainModuleNames.size() == enumIndex (ChainModule::Shape) + 1);
+
 // The one synced rate list every tempo-synced choice uses (PRD §9.13, DEC-021).
 // D = dotted (1.5 × as long), T = triplet (2/3 as long).
 enum class SyncedRate

@@ -141,6 +141,16 @@ juce::String describe (ParamId id)
             return "The gap before the reverb starts.";
         case ParamId::spaceDamping:
             return "Darkens the reverb's tail.";
+        // Chain
+        case ParamId::chainSlot1:
+        case ParamId::chainSlot2:
+        case ParamId::chainSlot3:
+        case ParamId::chainSlot4:
+        case ParamId::chainSlot5:
+        case ParamId::chainSlot6:
+        case ParamId::chainSlot7:
+            return "Which module is at this place in the chain. Drag the modules in the chain to change the order.";
+
         case ParamId::spaceSwell:
             return "Plays the reverb backwards so it swells into each beat or bar (each one swells with the reverb "
                    "of the one before).";

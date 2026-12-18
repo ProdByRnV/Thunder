@@ -30,6 +30,7 @@ target_sources(ThunderTests PRIVATE
     audio/RegressionTests.cpp
     unit/CandidateTests.cpp
     unit/CaptureCleanupTests.cpp
+    unit/ChainOrderTests.cpp
     unit/CaptureTests.cpp
     unit/DesignSystemTests.cpp
     unit/DependencyTests.cpp

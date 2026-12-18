@@ -9,6 +9,39 @@ namespace thunder
 
 using params::ParamId;
 
+std::array<Module*, ThunderEngine::kChainLength> ThunderEngine::chainInOrder() noexcept
+{
+    const auto usual = chain();
+    std::array<Module*, kChainLength> ordered{};
+    for (std::size_t i = 0; i < kChainLength; ++i)
+        ordered[i] = usual[params::enumIndex (runningOrder[i])];
+    return ordered;
+}
+
+void ThunderEngine::runInOrder (const params::ChainOrder& order) noexcept
+{
+    runningOrder = order;
+    const auto modules = chainInOrder();
+    auto before = 0;
+    for (std::size_t i = 0; i < modules.size(); ++i)
+    {
+        upstreamLatency[i] = before;
+        before += modules[i]->getLatencySamples();
+    }
+    jassert (before == chainLatency); // the same in any order
+}
+
+void ThunderEngine::startOrder (const params::ChainOrder& order) noexcept
+{
+    runInOrder (order);
+    // Fresh in their new places. Space can't be reset on the audio thread (its
+    // delay lines take too long to clear); its tail carries on.
+    for (auto* module : std::initializer_list<Module*>{&pitch, &time, &grains, &tone, &width, &shape})
+        module->reset();
+    fillRemaining = chainLatency + static_cast<int> (std::ceil (0.002 * sampleRate));
+    orderChange = OrderChange::filling;
+}
+
 void ThunderEngine::prepare (double newSampleRate, params::Quality newQuality)
 {
     jassert (newSampleRate > 0.0);
@@ -19,14 +52,13 @@ void ThunderEngine::prepare (double newSampleRate, params::Quality newQuality)
     for (auto* module : chain())
         module->prepare (spec);
 
-    // The dry path matches the layer chain; the limiter after the mix delays both.
+    // The dry path matches the layer chain (in any order); the limiter after the
+    // mix delays both.
     chainLatency = 0;
-    const auto modules = chain();
-    for (std::size_t i = 0; i < modules.size(); ++i)
-    {
-        upstreamLatency[i] = chainLatency;
-        chainLatency += modules[i]->getLatencySamples();
-    }
+    for (auto* module : chain())
+        chainLatency += module->getLatencySamples();
+    runInOrder (runningOrder);
+    orderFade.prepare (sampleRate, kOrderFadeSeconds);
     dryDelay.prepare (kNumChannels, chainLatency);
     staticModulator.prepare (sampleRate);
     performance.prepare (sampleRate);
@@ -67,6 +99,8 @@ void ThunderEngine::reset() noexcept
     transport = {};
     firstBlock = true;
     samplesProcessed = 0;
+    snapOrder = true;
+    orderChange = OrderChange::none;
 
     if (prepared)
     {
@@ -217,7 +251,28 @@ void ThunderEngine::processChunk (float* const* channels, int numSamples, const 
     // Layer path, processed in place in the output buffer. Each module gets the
     // song position of the audio it processes.
     juce::dsp::AudioBlock<float> layer (channels, kNumChannels, static_cast<std::size_t> (numSamples));
-    const auto modules = chain();
+
+    // The modules' order (FR-CORE-010): a new one waits for the layer to dip out.
+    const auto wanted = params::chainOrderOf (context.params);
+    if (snapOrder)
+    {
+        runInOrder (wanted);
+        orderFade.snapTo (1.0f);
+        orderChange = OrderChange::none;
+        snapOrder = false;
+    }
+    else if (wanted != runningOrder && (orderChange == OrderChange::none || orderChange == OrderChange::fadingIn))
+    {
+        orderChange = OrderChange::fadingOut;
+        orderFade.setTarget (0.0f);
+    }
+    else if (wanted == runningOrder && orderChange == OrderChange::fadingOut)
+    {
+        orderChange = OrderChange::fadingIn; // changed back before it went: no need to go
+        orderFade.setTarget (1.0f);
+    }
+
+    const auto modules = chainInOrder();
     auto moduleTransport = context.transport;
     auto transportLatency = 0;
     for (std::size_t i = 0; i < modules.size(); ++i)
@@ -228,6 +283,32 @@ void ThunderEngine::processChunk (float* const* channels, int numSamples, const 
             moduleTransport = context.transport.delayedBy (transportLatency, sampleRate);
         }
         runModule (*modules[i], layer, ProcessContext{moduleTransport, effective});
+    }
+
+    if (orderChange != OrderChange::none)
+    {
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const auto g = orderFade.next();
+            channels[0][i] *= g;
+            channels[1][i] *= g;
+        }
+
+        // Out, the new order filling unheard, back in.
+        if (orderChange == OrderChange::fadingOut && !orderFade.isSmoothing())
+            startOrder (wanted);
+        else if (orderChange == OrderChange::filling && (fillRemaining -= numSamples) <= 0)
+        {
+            if (wanted != runningOrder)
+                startOrder (wanted); // another one came meanwhile
+            else
+            {
+                orderChange = OrderChange::fadingIn;
+                orderFade.setTarget (1.0f);
+            }
+        }
+        else if (orderChange == OrderChange::fadingIn && !orderFade.isSmoothing())
+            orderChange = OrderChange::none;
     }
 
     // Gain staging (ARCHITECTURE §5.8 OutputStage): Auto Gain holds the layer

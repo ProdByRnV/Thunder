@@ -121,6 +121,7 @@ target_sources(ThunderCore INTERFACE
     core/music/PitchTracker.h
     core/music/Scale.h
     core/params/Enums.h
+    core/params/ChainOrder.h
     core/params/ParamDefs.h
     core/params/ParamSnapshot.h
     core/params/ParamText.cpp

@@ -18,6 +18,7 @@
 #include "core/dsp/width/WidthModule.h"
 #include "core/generation/AuditionPlayer.h"
 #include "core/host/TransportState.h"
+#include "core/params/ChainOrder.h"
 #include "core/params/ParamSnapshot.h"
 #include "core/perform/PerformanceStage.h"
 #include "core/util/LatencyDelay.h"
@@ -45,8 +46,16 @@ namespace thunder
 //                                                       → Output Gain → sanitise → safety limiter (−0.3 dBFS)
 //
 // The chain follows PRD DEC-005 (Pitch → Time → Grains → Space → Tone → Width →
-// Shape), with Duck after Auto Gain so the slow loudness correction doesn't
-// undo the ducking (PRD DEC-051). Every module sits
+// Shape) unless the seven `chainSlot` parameters put the modules in another
+// order (FR-CORE-010, PRD DEC-088). A new order never clicks: the layer fades
+// out over 10 ms, the modules that can be reset at once start fresh in their new
+// places (a module whose input changes mid-stream would carry that jump, and
+// Pitch would play it a latency later), the layer stays silent for the chain's
+// latency while they fill, then fades back in over 10 ms; the dry signal
+// carries on throughout. The latency is the same in any order (only Pitch has
+// any, and the dry path is delayed by the chain's total). Duck comes after Auto
+// Gain so the slow loudness correction doesn't undo the ducking (PRD DEC-051).
+// Every module sits
 // in a ModuleSlot with its own click-free on/off switch (PRD FR-CORE-009); a
 // switched-off module costs nothing and the latency never changes.
 //
@@ -152,12 +161,17 @@ public:
     std::uint64_t getModuleResets() const noexcept { return moduleResets.load (std::memory_order_relaxed); }
 
 private:
-    // The layer chain in processing order (PRD DEC-005).
+    // The layer chain's modules in their usual order (PRD DEC-005), and in the
+    // order they run now (FR-CORE-010).
     static constexpr std::size_t kChainLength = 7;
     std::array<Module*, kChainLength> chain() noexcept
     {
         return {&pitch, &time, &grains, &space, &tone, &width, &shape};
     }
+    std::array<Module*, kChainLength> chainInOrder() noexcept;
+    void runInOrder (const params::ChainOrder& order) noexcept; // [RT] and the latency before each
+
+    static constexpr double kOrderFadeSeconds = 0.010;
 
     void processChunk (float* const* channels, int numSamples, const ProcessContext& context) noexcept;
     void runModule (Module& module, juce::dsp::AudioBlock<float>& block, const ProcessContext& context) noexcept;
@@ -186,9 +200,22 @@ private:
     ModuleSlot<dsp::ShapeModule> shape{params::ParamId::shapeOn};
     OutputStage output;
 
-    // The latency of the modules before each one in chain(), and of the whole chain.
+    // The latency of the modules before each one in chainInOrder(), and of the whole chain.
     std::array<int, kChainLength> upstreamLatency{};
     int chainLatency = 0;
+    params::ChainOrder runningOrder = params::kUsualChainOrder;
+    enum class OrderChange
+    {
+        none,
+        fadingOut,
+        filling, // the new order, unheard for the chain's latency
+        fadingIn
+    };
+    OrderChange orderChange = OrderChange::none;
+    util::LinearSmoother orderFade; // the layer's level while the order changes
+    int fillRemaining = 0;
+    bool snapOrder = true; // after prepare/reset: take the order at once
+    void startOrder (const params::ChainOrder& order) noexcept; // [RT] the new order, fresh
 
     dsp::StaticModulator staticModulator;
     dsp::StaticStage staticStage;

@@ -57,14 +57,16 @@ TEST_CASE ("The processor exposes every parameter from the table", "[unit][plugi
     // Hosts list them in the table's order: a group for each module, then the
     // groups with what v2.0 added, then v2.1's.
     const auto groups = processor.getParameterTree().getSubgroups (false);
-    REQUIRE (groups.size() == static_cast<int> (params::kGroupDefs.size()) + 6);
-    const auto last = static_cast<int> (params::kGroupDefs.size());
+    // (Chain has nothing before v2.3, so the first block has one group fewer.)
+    REQUIRE (groups.size() == static_cast<int> (params::kGroupDefs.size()) - 1 + 7);
+    const auto last = static_cast<int> (params::kGroupDefs.size()) - 1;
     CHECK (groups[last]->getID() == "pitch2");
     CHECK (groups[last + 1]->getID() == "shape2");
     CHECK (groups[last + 2]->getID() == "space21");
     CHECK (groups[last + 3]->getID() == "tone21");
     CHECK (groups[last + 4]->getID() == "time22");
     CHECK (groups[last + 5]->getID() == "space22");
+    CHECK (groups[last + 6]->getID() == "chain23");
     for (std::size_t i = 0; i < params::kNumParams; ++i)
     {
         const auto* p =
@@ -727,4 +729,26 @@ TEST_CASE ("Closing instances on a busy computer never kills a thread", "[unit][
     juce::Logger::setCurrentLogger (nullptr);
     folder.deleteRecursively();
     CHECK (counter.kills.load() == 0);
+}
+
+TEST_CASE ("A project saved, opened and saved again is byte for byte the same", "[unit][plugin][state]")
+{
+    // Random settings, as a host's fuzzing would: the curved ranges (frequencies,
+    // times) must come back exactly, not one rounding step off.
+    juce::Random random (20261219);
+    for (int round = 0; round < 40; ++round)
+    {
+        juce::MemoryBlock first, second;
+        {
+            ThunderProcessor source;
+            for (auto* parameter : source.getParameters())
+                parameter->setValueNotifyingHost (random.nextFloat());
+            source.getStateInformation (first);
+        }
+        ThunderProcessor reopened;
+        reopened.setStateInformation (first.getData(), static_cast<int> (first.getSize()));
+        reopened.getStateInformation (second);
+        INFO ("round " << round);
+        CHECK (first == second);
+    }
 }

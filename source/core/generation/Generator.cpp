@@ -223,6 +223,7 @@ ParamId moduleSwitch (Group module) noexcept
         case Group::Output:
         case Group::Key:
         case Group::Perform:
+        case Group::Chain:
             break;
     }
     jassertfalse; // not a module
