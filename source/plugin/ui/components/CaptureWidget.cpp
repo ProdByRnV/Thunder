@@ -2,6 +2,8 @@
 
 #include "core/state/UserSettings.h"
 #include "plugin/ThunderProcessor.h"
+#include "plugin/ui/Keyboard.h"
+#include "plugin/ui/theme/ThunderPaint.h"
 #include "plugin/ui/theme/ThunderFonts.h"
 #include "plugin/ui/theme/ThunderTheme.h"
 
@@ -20,13 +22,31 @@ using Phase = capture::CaptureStatus::Phase;
 class CaptureWidget::Chip final
     : public juce::Component
     , public juce::SettableTooltipClient
+    , public ui::HasContextMenu
 {
 public:
     explicit Chip (CaptureWidget& w)
         : owner (w)
     {
         setRepaintsOnMouseActivity (true);
+        setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false);
     }
+
+    // From the keyboard (PRD UI-A11Y-003): Enter or Shift F10 opens the menu
+    // with Save as… and Show in folder, the keyboard's way to the file.
+    void showContextMenu() override { owner.showChipMenu(); }
+
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        if (key.getKeyCode() != juce::KeyPress::returnKey && key.getKeyCode() != juce::KeyPress::spaceKey)
+            return false;
+        owner.showChipMenu();
+        return true;
+    }
+
+    void focusGained (FocusChangeType) override { repaint(); }
+    void focusLost (FocusChangeType) override { repaint(); }
 
     void paint (juce::Graphics& g) override
     {
@@ -54,6 +74,8 @@ public:
         const auto highlight = s.phase == Phase::Ready && juce::Time::getMillisecondCounter() < owner.successUntil;
         g.setColour (highlight ? theme::colour::stateSuccess : theme::colour::borderSubtle);
         g.drawRoundedRectangle (bounds, theme::radius::sm, 1.0f);
+        if (hasKeyboardFocus (false))
+            paint::drawFocusRing (g, bounds.reduced (theme::border::focusOffset + theme::border::width), theme::radius::sm);
 
         auto text = getLocalBounds().reduced (theme::space::s2, 0);
         if (owner.getDraggableFile() != juce::File())

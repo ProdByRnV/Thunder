@@ -128,6 +128,16 @@ void VisualiserRegion::setDropHint (DropHint hint)
         dropOverlay->toFront (false);
 }
 
+void VisualiserRegion::showContextMenu()
+{
+    buildMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+                               [safe = juce::Component::SafePointer<VisualiserRegion> (this)] (int result)
+                               {
+                                   if (safe != nullptr && result != 0)
+                                       safe->chooseMenuItem (result);
+                               });
+}
+
 void VisualiserRegion::mouseDown (const juce::MouseEvent& e)
 {
     if (!e.mods.isPopupMenu())

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/generation/CandidateWorker.h"
+#include "plugin/ui/Keyboard.h"
 #include "plugin/ui/components/Buttons.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -18,9 +19,13 @@ namespace thunder::ui
 //
 // While it renders, the waveform is a placeholder with a light passing over it
 // (none under Reduce Motion) and a progress line.
-class CandidateCard final : public juce::Component
+class CandidateCard final
+    : public juce::Component
+    , public HasContextMenu
 {
 public:
+    // Shift F10 on the card opens its right-click menu (PRD UI-A11Y-003).
+    void showContextMenu() override { showMenu(); }
     struct Shown
     {
         std::shared_ptr<const generation::Candidate> candidate; // null while it renders

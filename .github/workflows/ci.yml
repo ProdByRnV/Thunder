@@ -575,7 +575,7 @@ jobs:
   sanitizers:
     name: Sanitizers (Linux, Clang)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Check out
         uses: actions/checkout@v4
@@ -608,7 +608,9 @@ jobs:
           # use-after-free, overruns and stack corruption.
           ASAN_OPTIONS: detect_leaks=0
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1:suppressions=${{ github.workspace }}/tests/sanitizers/ubsan.supp
-        run: ctest --test-dir build-san -L unit --output-on-failure
+        # Two at a time, like the build: under the sanitizers the suite takes
+        # most of an hour one by one.
+        run: ctest --test-dir build-san -L unit --output-on-failure --parallel 2
 
   # The audio path under Clang's RealtimeSanitizer: any malloc/free, lock or
   # blocking system call inside a real-time section, anywhere in the call tree

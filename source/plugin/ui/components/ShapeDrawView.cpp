@@ -2,10 +2,13 @@
 
 #include "core/dsp/shape/ShapeModule.h"
 #include "plugin/ui/Motion.h"
+#include "plugin/ui/theme/ThunderPaint.h"
 #include "plugin/ui/theme/ThunderTheme.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
+#include <vector>
 
 namespace thunder::ui
 {
@@ -32,6 +35,7 @@ ShapeDrawView::ShapeDrawView (const VisualModel& v, juce::AudioProcessorValueTre
 {
     setInterceptsMouseClicks (true, false);
     setMouseClickGrabsKeyboardFocus (false);
+    setWantsKeyboardFocus (true);
     setMouseCursor (juce::MouseCursor::CrosshairCursor);
     setTitle ("Shape drawing");
     setDescription ("Your own shape: the level over one cycle, drawn with points and bent lines.");
@@ -53,6 +57,7 @@ void ShapeDrawView::curveChanged()
     curve = latest;
     history.clear();
     hovered = {};
+    keyed = {Part::point, 0};
     repaint();
 }
 
@@ -111,6 +116,9 @@ ShapeDrawView::Hit ShapeDrawView::hitTestAt (juce::Point<float> position) const 
 void ShapeDrawView::show (const ShapeCurve& newCurve)
 {
     curve = newCurve;
+    const auto last = keyed.part == Part::point ? curve.count - 1 : curve.count - 2;
+    if (keyed.index > last)
+        keyed = {Part::point, curve.count - 1};
     if (setCurve)
         setCurve (curve);
     repaint();
@@ -297,6 +305,114 @@ juce::PopupMenu ShapeDrawView::buildMenu (Hit hit)
     return menu;
 }
 
+// ---- The keyboard
+
+void ShapeDrawView::showContextMenu()
+{
+    buildMenu (keyed).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
+}
+
+void ShapeDrawView::stepTarget (int direction)
+{
+    // Point 0, its line (if it has a ring), point 1, …, the last point.
+    std::vector<Hit> targets;
+    for (int i = 0; i < curve.count; ++i)
+    {
+        targets.push_back ({Part::point, i});
+        if (i + 1 < curve.count && hasRing (i))
+            targets.push_back ({Part::line, i});
+    }
+
+    auto at = 0;
+    for (std::size_t i = 0; i < targets.size(); ++i)
+        if (targets[i].part == keyed.part && targets[i].index == keyed.index)
+            at = static_cast<int> (i);
+    keyed = targets[static_cast<std::size_t> (std::clamp (at + direction, 0, static_cast<int> (targets.size()) - 1))];
+    repaint();
+}
+
+bool ShapeDrawView::keyPressed (const juce::KeyPress& key)
+{
+    if (held.part != Part::nothing)
+        return false; // the mouse has it
+
+    const auto mods = key.getModifiers();
+    const auto code = key.getKeyCode();
+    const auto fine = mods.isShiftDown();
+    const auto sideways = code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey;
+    const auto upDown = code == juce::KeyPress::upKey || code == juce::KeyPress::downKey;
+    const auto sign = (code == juce::KeyPress::rightKey || code == juce::KeyPress::upKey) ? 1.0f : -1.0f;
+    const auto adds = code == juce::KeyPress::insertKey || key.getTextCharacter() == '+' ||
+                      key.getTextCharacter() == '=';
+    const auto removes = code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey;
+
+    if (key == juce::KeyPress ('z', juce::ModifierKeys::commandModifier, 0))
+    {
+        undo();
+        return true;
+    }
+
+    if (sideways && !mods.isCommandDown())
+    {
+        stepTarget (static_cast<int> (sign));
+        return true;
+    }
+
+    const auto i = static_cast<std::size_t> (keyed.index);
+    auto next = curve;
+    auto nextTarget = keyed;
+    if (keyed.part == Part::point)
+    {
+        const auto& p = curve.points[i];
+        if (upDown)
+            next.move (keyed.index, p.at, std::clamp (p.level + sign * (fine ? 1.0f / 64.0f : 1.0f / 16.0f), 0.0f, 1.0f));
+        else if (sideways) // with Ctrl (⌘)
+            next.move (keyed.index, p.at + sign * (fine ? 1.0f / 64.0f : 1.0f / static_cast<float> (kSnapSteps)),
+                       p.level);
+        else if (removes)
+        {
+            if (!next.remove (keyed.index))
+                return true; // the ends stay
+            nextTarget = {Part::point, keyed.index - 1};
+        }
+        else if (adds)
+        {
+            const auto from = keyed.index + 1 < curve.count ? keyed.index : keyed.index - 1;
+            const auto at = (curve.points[static_cast<std::size_t> (from)].at +
+                             curve.points[static_cast<std::size_t> (from + 1)].at) * 0.5f;
+            const auto added = next.add (at, curve.levelAt (at));
+            if (added < 0)
+                return true; // as many points as there can be
+            nextTarget = {Part::point, added};
+        }
+        else
+            return false;
+    }
+    else
+    {
+        const auto& p = curve.points[i];
+        if (upDown)
+            next.setBend (keyed.index, std::clamp (p.bend + sign * (fine ? 0.05f : 0.2f), -1.0f, 1.0f));
+        else if (removes)
+            next.setBend (keyed.index, 0.0f);
+        else if (adds)
+        {
+            const auto at = (p.at + curve.points[i + 1].at) * 0.5f;
+            const auto added = next.add (at, curve.levelAt (at));
+            if (added < 0)
+                return true;
+            nextTarget = {Part::point, added};
+        }
+        else
+            return false;
+    }
+
+    keyed = nextTarget;
+    change (next);
+    repaint();
+    return true;
+}
+
 // ---- The mouse
 
 void ShapeDrawView::mouseDown (const juce::MouseEvent& e)
@@ -410,8 +526,12 @@ void ShapeDrawView::paintContent (juce::Graphics& g, juce::Rectangle<float> fram
     g.setColour (colour::accentPrimary);
     g.strokePath (line, juce::PathStrokeType (size::displayStroke, juce::PathStrokeType::curved));
 
-    // Rings, then points, the one under the pointer or held brighter.
-    const auto active = held.part != Part::nothing ? held : hovered;
+    // Rings, then points, the one under the pointer or held brighter (or,
+    // with the keyboard, the one it is on).
+    const auto keyboard = hasKeyboardFocus (false) && hovered.part == Part::nothing ? keyed : Hit{};
+    const auto active = held.part != Part::nothing ? held : hovered.part != Part::nothing ? hovered : keyboard;
+    if (hasKeyboardFocus (false))
+        paint::drawFocusRing (g, frame.reduced (border::focusOffset + border::width), radius::sm);
     for (int i = 0; i + 1 < curve.count; ++i)
     {
         if (!hasRing (i))

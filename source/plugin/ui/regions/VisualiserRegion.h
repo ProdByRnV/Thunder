@@ -1,5 +1,6 @@
 #pragma once
 
+#include "plugin/ui/Keyboard.h"
 #include "plugin/ui/components/Controls.h"
 #include "plugin/ui/visualiser/LightningView.h"
 #include "plugin/ui/visualiser/SourceStrip.h"
@@ -23,9 +24,13 @@ namespace thunder::ui
 // The source strip (UI.md §16.2) sits across the top while there is a source,
 // and while a file is dragged over the window the well shows whether it can be
 // dropped as the source.
-class VisualiserRegion final : public juce::Component
+class VisualiserRegion final
+    : public juce::Component
+    , public HasContextMenu
 {
 public:
+    // Shift F10 opens the right-click menu (PRD UI-A11Y-003).
+    void showContextMenu() override;
     enum class View
     {
         wave,

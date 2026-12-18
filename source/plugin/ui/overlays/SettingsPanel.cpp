@@ -2,6 +2,7 @@
 
 #include "core/state/UserSettings.h"
 #include "plugin/ThunderProcessor.h"
+#include "plugin/ui/Keyboard.h"
 #include "plugin/ui/Motion.h"
 #include "plugin/ui/theme/ThunderFonts.h"
 #include "plugin/ui/theme/ThunderTheme.h"
@@ -74,6 +75,7 @@ SettingsPanel::SettingsPanel (ThunderProcessor& p, float currentScale)
 {
     setTitle ("Settings");
     setWantsKeyboardFocus (true);
+    setFocusContainerType (FocusContainerType::keyboardFocusContainer); // Tab stays inside
 
     addLabel ("UI scale");
     for (int i = 0; i < static_cast<int> (std::size (size::scalePresets)); ++i)
@@ -282,6 +284,8 @@ void SettingsPanel::mouseUp (const juce::MouseEvent& e)
 
 bool SettingsPanel::keyPressed (const juce::KeyPress& key)
 {
+    if (tabIntoOverlay (*this, key))
+        return true;
     if (key == juce::KeyPress::escapeKey)
     {
         close();

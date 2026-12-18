@@ -1,5 +1,6 @@
 #include "SaveForm.h"
 
+#include "plugin/ui/Keyboard.h"
 #include "plugin/ui/theme/ThunderFonts.h"
 #include "plugin/ui/theme/ThunderTheme.h"
 
@@ -31,6 +32,7 @@ SaveForm::SaveForm (PresetManager& manager, bool saveAs)
     : presets (manager)
 {
     setWantsKeyboardFocus (true);
+    setFocusContainerType (FocusContainerType::keyboardFocusContainer); // Tab stays inside
     setTitle (saveAs ? "Save preset as" : "Save preset");
 
     title.setText (saveAs ? juce::String::fromUTF8 ("Save as\xe2\x80\xa6") : juce::String ("Save preset"),
@@ -181,6 +183,8 @@ void SaveForm::resized()
 
 bool SaveForm::keyPressed (const juce::KeyPress& key)
 {
+    if (tabIntoOverlay (*this, key))
+        return true;
     if (key == juce::KeyPress::escapeKey)
     {
         cancel();

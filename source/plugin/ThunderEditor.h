@@ -14,6 +14,7 @@
 #include "ui/regions/PerformPanel.h"
 #include "ui/regions/TopBar.h"
 #include "ui/regions/VisualiserRegion.h"
+#include "ui/Keyboard.h"
 #include "ui/theme/ThunderLookAndFeel.h"
 #include "ui/theme/ThunderPaint.h"
 #include "ui/visualiser/VisualModel.h"
@@ -52,6 +53,7 @@ class ThunderEditor final
     : public juce::AudioProcessorEditor
     , public juce::FileDragAndDropTarget
     , private juce::Timer
+    , private juce::FocusChangeListener
 {
 public:
     explicit ThunderEditor (ThunderProcessor& processor);
@@ -62,6 +64,13 @@ public:
 
     // [MSG] For the regions and for tests.
     void selectModule (int index);
+
+    // The keyboard (PRD UI-A11Y-003): Shift F10 opens the right-click menu of
+    // whatever has the focus; a control Tab reaches shows its tooltip.
+    bool keyPressed (const juce::KeyPress& key) override;
+    // [MSG] Shows the tooltip for `focused` as the keyboard's arrival does (tests).
+    void showFocusTip (juce::Component& focused);
+    ui::FocusTip& getFocusTip() noexcept { return focusTip; }
     int getSelectedModule() const noexcept { return chain.getSelected(); }
     ui::ModulePanel& getModulePanel (int index) { return *modules[static_cast<std::size_t> (index)]; }
     int getNumModules() const noexcept { return static_cast<int> (modules.size()); }
@@ -179,6 +188,20 @@ private:
     };
 
     void timerCallback() override;
+    void globalFocusChanged (juce::Component* focused) override;
+
+    // Hides the focus tip when the mouse is used.
+    struct TipHider final : public juce::MouseListener
+    {
+        explicit TipHider (ui::FocusTip& t)
+            : tip (t)
+        {
+        }
+        void mouseMove (const juce::MouseEvent&) override { tip.hide(); }
+        void mouseDown (const juce::MouseEvent&) override { tip.hide(); }
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override { tip.hide(); }
+        ui::FocusTip& tip;
+    };
     void applyQuality(); // the latency shown, the frame rate and the spectrum's detail
     int frameRate() const noexcept;
     void applyMotion (const state::UserSettings& settings); // Reduce Motion and the frame rate
@@ -204,6 +227,8 @@ private:
     std::unique_ptr<ui::CaptureTrayView> captureTray;
     juce::Label status;
     ui::Toast toast;
+    ui::FocusTip focusTip;
+    TipHider tipHider{focusTip};
     std::unique_ptr<ui::SaveForm> saveForm;
     std::unique_ptr<ui::PresetBrowser> presetBrowser;
     std::unique_ptr<ui::SettingsPanel> settingsPanel;

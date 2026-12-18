@@ -2,6 +2,8 @@
 
 #include "ModuleDisplays.h"
 
+#include "plugin/ui/Keyboard.h"
+
 #include "core/params/ShapeCurve.h"
 
 #include <functional>
@@ -19,9 +21,20 @@ namespace thunder::ui
 //   Points snap to sixteenths of the cycle; Shift places them freely.
 // - Double-click a point to remove it, a ring to straighten its line.
 // - Right-click: remove or straighten, start from a built-in shape, undo.
-class ShapeDrawView final : public ModuleDisplay
+//
+// From the keyboard (PRD UI-A11Y-003): ← and → step through the points and the
+// lines between them; ↑ and ↓ raise or lower the point (a sixteenth of full
+// level) or bend the line; Ctrl (⌘) with ← or → moves the point along the
+// cycle by a sixteenth; Shift makes any step a quarter as big. Insert or +
+// adds a point in the middle of the line (or after the point), Delete removes
+// the point, Ctrl (⌘) Z undoes, Shift F10 opens the menu.
+class ShapeDrawView final
+    : public ModuleDisplay
+    , public HasContextMenu
 {
 public:
+    // Shift F10: the right-click menu for the point or line the keyboard is on.
+    void showContextMenu() override;
     ShapeDrawView (const VisualModel& visuals, juce::AudioProcessorValueTreeState& apvts);
 
     // Where the curve is kept. `onDrawn` comes once after each drag or command
@@ -68,6 +81,10 @@ public:
     void undo();
     juce::PopupMenu buildMenu (Hit hit);
 
+    // What the keyboard is on: a point or a line.
+    Hit getKeyboardTarget() const noexcept { return keyed; }
+    bool keyPressed (const juce::KeyPress& key) override;
+
 private:
     void paintContent (juce::Graphics& g, juce::Rectangle<float> area) override;
     void mouseDown (const juce::MouseEvent& e) override;
@@ -76,6 +93,9 @@ private:
     void mouseMove (const juce::MouseEvent& e) override;
     void mouseExit (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
+    void focusGained (FocusChangeType) override { repaint(); }
+    void focusLost (FocusChangeType) override { repaint(); }
+    void stepTarget (int direction); // to the next point or line with a ring
 
     juce::Rectangle<float> plotArea() const noexcept;
     bool hasRing (int line) const noexcept;
@@ -85,6 +105,7 @@ private:
 
     params::ShapeCurve curve;
     Hit held, hovered;
+    Hit keyed{Part::point, 0};
     juce::Point<float> grab; // from the pointer to what it holds
     params::ShapeCurve beforeDrag;
     bool justAdded = false; // the last press made a point: a double click there doesn't remove it

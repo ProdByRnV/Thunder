@@ -12,6 +12,7 @@
 
 #include <array>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <vector>
 
@@ -72,6 +73,11 @@ protected:
 
     // Cell `column` (0–3) of a row, the full row height.
     static juce::Rectangle<int> cell (juce::Rectangle<int> row, int column, int span = 1);
+
+    // Tab goes through these in this order, before the body's other parts:
+    // for rows where a control sits lower than the one after it (PRD
+    // UI-A11Y-003; otherwise Tab goes top to bottom, then left to right).
+    static void setTabOrder (std::initializer_list<juce::Component*> inOrder);
 
     juce::AudioProcessorValueTreeState& apvts;
     juce::Component body;

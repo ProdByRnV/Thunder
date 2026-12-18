@@ -1,6 +1,7 @@
 #include "CaptureTrayView.h"
 
 #include "plugin/ThunderProcessor.h"
+#include "plugin/ui/Keyboard.h"
 #include "plugin/ui/theme/ThunderFonts.h"
 #include "plugin/ui/theme/ThunderPaint.h"
 #include "plugin/ui/theme/ThunderTheme.h"
@@ -15,6 +16,7 @@ using namespace theme;
 class CaptureTrayView::Row final
     : public juce::Component
     , public juce::SettableTooltipClient
+    , public HasContextMenu
 {
 public:
     Row (CaptureTrayView& o, int index)
@@ -25,7 +27,23 @@ public:
         setTitle (e.describe() + ", " + e.file.getFileName());
         setTooltip ("Drag into your DAW. Right-click for Show in folder and Remove from tray.");
         setRepaintsOnMouseActivity (true);
+        setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false);
     }
+
+    // From the keyboard (PRD UI-A11Y-003): Enter or Shift F10 opens its menu.
+    void showContextMenu() override { showMenu(); }
+
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        if (key.getKeyCode() != juce::KeyPress::returnKey && key.getKeyCode() != juce::KeyPress::spaceKey)
+            return false;
+        showMenu();
+        return true;
+    }
+
+    void focusGained (FocusChangeType) override { repaint(); }
+    void focusLost (FocusChangeType) override { repaint(); }
 
     void paint (juce::Graphics& g) override
     {
@@ -35,6 +53,8 @@ public:
         g.fillRoundedRectangle (bounds, radius::sm);
         g.setColour (colour::borderSubtle);
         g.drawRoundedRectangle (bounds, radius::sm, border::width);
+        if (hasKeyboardFocus (false))
+            paint::drawFocusRing (g, bounds.reduced (border::focusOffset + border::width), radius::sm);
 
         auto text = getLocalBounds().reduced (space::s2, 0);
         g.setColour (colour::textSecondary);
@@ -96,6 +116,7 @@ CaptureTrayView::CaptureTrayView (ThunderProcessor& p)
 {
     setTitle ("Capture tray");
     setWantsKeyboardFocus (true);
+    setFocusContainerType (FocusContainerType::keyboardFocusContainer); // Tab stays inside
     refresh();
 }
 
@@ -165,6 +186,8 @@ void CaptureTrayView::mouseUp (const juce::MouseEvent& e)
 
 bool CaptureTrayView::keyPressed (const juce::KeyPress& key)
 {
+    if (tabIntoOverlay (*this, key))
+        return true;
     if (key == juce::KeyPress::escapeKey)
     {
         close();

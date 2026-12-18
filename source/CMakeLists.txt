@@ -196,6 +196,8 @@ target_sources(ThunderPluginCode INTERFACE
     plugin/presets/PresetManager.h
     plugin/ui/ParamHelp.cpp
     plugin/ui/ParamHelp.h
+    plugin/ui/Keyboard.cpp
+    plugin/ui/Keyboard.h
     plugin/ui/Motion.cpp
     plugin/ui/Motion.h
     plugin/ui/ParamUi.h

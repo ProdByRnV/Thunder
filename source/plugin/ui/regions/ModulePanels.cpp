@@ -156,6 +156,13 @@ ParamDropdown& ModulePanel::addDropdown (ParamId id)
     return ref;
 }
 
+void ModulePanel::setTabOrder (std::initializer_list<juce::Component*> inOrder)
+{
+    int order = 0;
+    for (auto* c : inOrder)
+        c->setExplicitFocusOrder (++order);
+}
+
 juce::Rectangle<int> ModulePanel::cell (juce::Rectangle<int> row, int column, int span)
 {
     const auto x = row.getX() + column * (size::moduleColumnWidth + size::moduleGutter);
@@ -497,6 +504,7 @@ TonePanel::TonePanel (juce::AudioProcessorValueTreeState& state, const VisualMod
 {
     body.addAndMakeVisible (curve);
     body.addAndMakeVisible (openSpectrum);
+    setTabOrder ({&highPass, &highPassSlope, &midFrequency, &midGain, &lowPass, &lowPassSlope, &curve, &openSpectrum});
     openSpectrum.setTooltip ("Show the spectrum and the filter curve in the visualiser.");
     openSpectrum.onClick = [this]
     {
@@ -558,6 +566,7 @@ WidthPanel::WidthPanel (juce::AudioProcessorValueTreeState& state, const VisualM
     setUpCaption (correlationCaption, "CORRELATION");
     body.addAndMakeVisible (correlationCaption);
     body.addAndMakeVisible (correlation);
+    setTabOrder ({&width, &autopan, &autopanRate, &autopanDepth});
 }
 
 void WidthPanel::refresh (const VisualModel::Changes& changes)

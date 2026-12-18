@@ -40,6 +40,7 @@ target_sources(ThunderTests PRIVATE
     unit/GeneratorTests.cpp
     unit/GrainModuleTests.cpp
     unit/IntervalFollowerTests.cpp
+    unit/KeyboardTests.cpp
     unit/KeyDetectionTests.cpp
     unit/MelodyAnalysisTests.cpp
     unit/ModuleSlotTests.cpp

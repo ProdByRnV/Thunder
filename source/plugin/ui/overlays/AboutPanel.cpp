@@ -1,5 +1,6 @@
 #include "AboutPanel.h"
 
+#include "plugin/ui/Keyboard.h"
 #include "plugin/ui/theme/ThunderFonts.h"
 #include "plugin/ui/theme/ThunderIcons.h"
 #include "plugin/ui/theme/ThunderTheme.h"
@@ -44,6 +45,7 @@ AboutPanel::AboutPanel (Build b)
 {
     setTitle ("About Thunder");
     setWantsKeyboardFocus (true);
+    setFocusContainerType (FocusContainerType::keyboardFocusContainer); // Tab stays inside
 
     copyButton.setTooltip ("Copies the version and build, for an issue report");
     copyButton.onClick = [this] { copyDetails(); };
@@ -153,6 +155,8 @@ void AboutPanel::mouseUp (const juce::MouseEvent& e)
 
 bool AboutPanel::keyPressed (const juce::KeyPress& key)
 {
+    if (tabIntoOverlay (*this, key))
+        return true;
     if (key == juce::KeyPress::escapeKey || key == juce::KeyPress::returnKey)
     {
         close();

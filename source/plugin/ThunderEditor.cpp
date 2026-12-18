@@ -215,7 +215,10 @@ ThunderEditor::ThunderEditor (ThunderProcessor& p)
     content.addAndMakeVisible (captureWidget);
     content.addAndMakeVisible (status);
     content.addChildComponent (toast);
+    content.addChildComponent (focusTip);
+    content.addMouseListener (&tipHider, true);
     addAndMakeVisible (content);
+    juce::Desktop::getInstance().addFocusChangeListener (this);
 
     chain.onSelect = [this] (int index)
     {
@@ -363,6 +366,8 @@ ThunderEditor::ThunderEditor (ThunderProcessor& p)
 
 ThunderEditor::~ThunderEditor()
 {
+    juce::Desktop::getInstance().removeFocusChangeListener (this);
+    content.removeMouseListener (&tipHider);
     stopTimer();
     visuals.setWanted (0); // the audio thread stops the visual work
     openGL.detach();
@@ -426,8 +431,43 @@ void ThunderEditor::setScale (float newScale)
     settings.save (thunderProcessor.getSettingsFile());
 }
 
+bool ThunderEditor::keyPressed (const juce::KeyPress& key)
+{
+    // Keys a control doesn't use come here last.
+    if (ui::isContextMenuKey (key))
+        return ui::showContextMenuFor (juce::Component::getCurrentlyFocusedComponent());
+    return false;
+}
+
+void ThunderEditor::globalFocusChanged (juce::Component* focused)
+{
+    // Only when the keyboard moved the focus: Tab, or the arrows between the
+    // chain's modules. A click that focuses something shows its tooltip anyway.
+    const auto byKeyboard = !juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown() &&
+                            (juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::tabKey) ||
+                             juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::leftKey) ||
+                             juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::rightKey));
+    if (focused != nullptr && byKeyboard && content.isParentOf (focused))
+        showFocusTip (*focused);
+    else
+        focusTip.hide();
+}
+
+void ThunderEditor::showFocusTip (juce::Component& focused)
+{
+    // With tooltips switched off in Settings, none here either.
+    if (tooltips == nullptr)
+    {
+        focusTip.hide();
+        return;
+    }
+    focusTip.showFor (focused, ui::tooltipFor (&focused, content));
+}
+
 void ThunderEditor::showTooltips (bool show)
 {
+    if (!show)
+        focusTip.hide();
     if (show && tooltips == nullptr)
         tooltips = std::make_unique<juce::TooltipWindow> (this, timing::tooltipDelayMs);
     else if (!show)

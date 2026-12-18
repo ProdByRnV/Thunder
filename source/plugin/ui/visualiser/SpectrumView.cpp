@@ -35,7 +35,10 @@ juce::String frequencyLabel (float hz)
 
 // A handle on the curve. A cutoff's drags left or right; the mid band's also
 // up or down, for its gain. A screen reader sees a slider with the frequency
-// (the mid band's gain has its own knob).
+// (the mid band's gain has its own knob). From the keyboard (PRD UI-A11Y-003):
+// ← and → move the frequency (1% of its range; with Shift, a fifth of that),
+// and so do ↓ and ↑ on a cutoff; on the mid band ↓ and ↑ cut and boost by
+// 0.5 dB (0.1 with Shift). Each press is one change for the host.
 class SpectrumView::Handle final : public juce::Component
 {
 public:
@@ -57,7 +60,36 @@ public:
         setMouseCursor (gain != nullptr ? juce::MouseCursor::UpDownLeftRightResizeCursor
                                         : juce::MouseCursor::LeftRightResizeCursor);
         setRepaintsOnMouseActivity (true);
+        setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false);
     }
+
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        const auto fine = key.getModifiers().isShiftDown();
+        const auto code = key.getKeyCode();
+        const auto horizontal = code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey;
+        const auto vertical = code == juce::KeyPress::upKey || code == juce::KeyPress::downKey;
+        if (!horizontal && !vertical)
+            return false;
+        const auto up = code == juce::KeyPress::rightKey || code == juce::KeyPress::upKey;
+
+        if (vertical && gain != nullptr)
+        {
+            const auto range = gain->getNormalisableRange();
+            const auto db = gain->convertFrom0to1 (gain->getValue()) + (up ? 1.0f : -1.0f) * (fine ? 0.1f : 0.5f);
+            gainAttachment->setValueAsCompleteGesture (std::clamp (db, range.start, range.end));
+            return true;
+        }
+
+        const auto step = (up ? 1.0f : -1.0f) * (fine ? 0.002f : 0.01f);
+        attachment.setValueAsCompleteGesture (
+            parameter.convertFrom0to1 (std::clamp (parameter.getValue() + step, 0.0f, 1.0f)));
+        return true;
+    }
+
+    void focusGained (FocusChangeType) override { owner.repaint(); }
+    void focusLost (FocusChangeType) override { owner.repaint(); }
 
     float getHz() const { return realValue (parameter); }
     juce::String getValueText() const
@@ -65,7 +97,7 @@ public:
         const auto text = parameter.getCurrentValueAsText();
         return gain != nullptr ? text + "  " + gain->getCurrentValueAsText() : text;
     }
-    bool showsValue() const { return dragging || isMouseOver(); }
+    bool showsValue() const { return dragging || isMouseOver() || hasKeyboardFocus (false); }
 
     // [MSG] What a drag to (`x`, `y`) (in the view) does; also used by tests.
     void dragTo (float x, float y = 0.0f)
@@ -90,6 +122,8 @@ public:
         g.fillEllipse (circle);
         g.setColour (colour::filterCurve);
         g.drawEllipse (circle.reduced (size::spectrumStroke * 0.5f), size::spectrumStroke);
+        if (hasKeyboardFocus (false))
+            paint::drawFocusRing (g, circle, d * 0.5f);
     }
 
     void mouseDown (const juce::MouseEvent&) override
@@ -189,6 +223,10 @@ SpectrumView::SpectrumView (const VisualModel& m, juce::AudioProcessorValueTreeS
     addAndMakeVisible (*highPass);
     addAndMakeVisible (*mid);
     addAndMakeVisible (*lowPass);
+    // Tab goes along the curve, whatever their heights.
+    highPass->setExplicitFocusOrder (1);
+    mid->setExplicitFocusOrder (2);
+    lowPass->setExplicitFocusOrder (3);
 
     for (const auto id : {ParamId::hpSlope, ParamId::lpSlope, ParamId::toneOn})
         watchers.push_back (

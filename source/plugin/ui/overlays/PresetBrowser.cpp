@@ -1,5 +1,6 @@
 #include "PresetBrowser.h"
 
+#include "plugin/ui/Keyboard.h"
 #include "plugin/ui/theme/ThunderFonts.h"
 #include "plugin/ui/theme/ThunderIcons.h"
 #include "plugin/ui/theme/ThunderPaint.h"
@@ -256,6 +257,7 @@ PresetBrowser::PresetBrowser (PresetManager& manager)
 {
     setTitle ("Preset browser");
     setWantsKeyboardFocus (true);
+    setFocusContainerType (FocusContainerType::keyboardFocusContainer); // Tab stays inside
 
     styleField (search);
     search.setTitle ("Search presets");
@@ -453,6 +455,8 @@ void PresetBrowser::mouseUp (const juce::MouseEvent& e)
 
 bool PresetBrowser::keyPressed (const juce::KeyPress& key)
 {
+    if (tabIntoOverlay (*this, key))
+        return true;
     if (key == juce::KeyPress::escapeKey)
     {
         if (prompt != Prompt::none)

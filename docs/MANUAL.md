@@ -351,6 +351,17 @@ The gear in the top bar.
 
 **About** (ⓘ or the logo) shows the version, the plugin format, your system and DAW, who made Thunder (click **Made by @ProdByRnV** to open Instagram), and a link for reporting an issue. **Copy details** copies them for your report.
 
+## Using the keyboard
+
+Everything in Thunder works without a mouse.
+
+- **Tab** moves to the next control and **Shift Tab** back, in reading order: the top bar, the visualiser, Perform, the modules, the selected module's controls, Output, then Capture. A control shows its description when you reach it (if tooltips are on in Settings).
+- **Arrow keys** turn a knob, and move between the modules in the chain. **Space** switches a module on or off, or presses the focused button.
+- **On the filter curve** (Tone, or the Spectrum view), Tab reaches the high-pass, mid band and low-pass handles. **←** and **→** move one, and **↑** and **↓** do too (on the mid band they boost and cut instead). Hold **Shift** for small steps.
+- **In a drawn shape**, **←** and **→** go from point to line to point. **↑** and **↓** raise or lower a point or bend a line, and **Ctrl** (**⌘** on a Mac) with **←** or **→** moves a point along the cycle. Hold **Shift** for small steps. **Insert** or **+** adds a point, **Delete** removes one (or straightens a line), and **Ctrl Z** (**⌘ Z**) undoes.
+- **Shift F10** opens the menu you'd get by right-clicking: the visualiser's options, a capture's **Save as…** and **Show in folder**, a layer's or a drawn shape's menu. **Enter** also opens a capture's menu.
+- **Esc** closes Settings, About, the preset browser, the save form and the capture tray. While one of them is open, Tab stays inside it.
+
 ## Tips
 
 - **Start from a preset** in the category closest to what you want, then adjust one module at a time.
