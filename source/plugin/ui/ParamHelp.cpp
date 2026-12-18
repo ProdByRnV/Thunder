@@ -138,6 +138,11 @@ juce::String describe (ParamId id)
             return "The gap before the reverb starts.";
         case ParamId::spaceDamping:
             return "Darkens the reverb's tail.";
+        case ParamId::spacePreDelaySync:
+            return "Sets the pre-delay as a note value at your song's tempo.";
+        case ParamId::spacePreDelayNote:
+            return "The pre-delay as a note value. A note longer than 250 ms at your tempo is halved until it fits, "
+                   "so it stays on the beat.";
 
         // Tone
         case ParamId::toneOn:

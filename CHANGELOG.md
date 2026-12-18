@@ -6,6 +6,7 @@ Each release's notes on GitHub are taken from its section below.
 ## Unreleased
 
 - **Mid band in Tone:** boost or cut the layer around a frequency you choose, up to 12 dB either way: a little presence, or a dip that leaves room for a vocal. Set it with the Mid freq and Mid gain knobs, or drag the middle handle on the filter curve. It starts at 0 dB, so your projects and presets sound as before.
+- **Pre-delay in time with your song:** tick Sync above the Pre-delay knob in Space to set the gap before the reverb as a note value (1/4 to 1/16, dotted or triplet). It follows your song's tempo.
 
 ## 2.0.0
 

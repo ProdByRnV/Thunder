@@ -293,6 +293,8 @@ TEST_CASE ("Switching every module, Output Mode, Mix and the gains, and a reset,
                 snapshot.set (ParamId::hpFreq, 20.0f + static_cast<float> (chunk % 50) * 39.0f);
                 snapshot.set (ParamId::toneMidFreq, 100.0f + static_cast<float> (chunk % 64) * 150.0f);
                 snapshot.set (ParamId::toneMidGain, (chunk / 37) % 3 == 0 ? 0.0f : static_cast<float> (chunk % 25) - 12.0f);
+                snapshot.set (ParamId::spacePreDelaySync, (chunk / 29) % 2 == 0 ? 1.0f : 0.0f);
+                snapshot.set (ParamId::spacePreDelayNote, static_cast<float> (chunk % 9));
                 snapshot.set (ParamId::widthAmount, static_cast<float> (chunk % 201));
                 snapshot.set (ParamId::autoGain, (chunk / 41) % 2 == 0 ? 1.0f : 0.0f);
                 snapshot.set (ParamId::safetyLimiter, (chunk / 53) % 2 == 0 ? 1.0f : 0.0f);
@@ -301,7 +303,10 @@ TEST_CASE ("Switching every module, Output Mode, Mix and the gains, and a reset,
                 if (chunk == 300)
                     engine.reset(); // a host reset with the reverb ringing
 
-                engine.process (channels, 256, {}, snapshot);
+                TransportState transport; // the tempo moving, as it can in a song
+                transport.bpm = 60.0 + static_cast<double> (chunk % 140);
+                transport.hasHostInfo = true;
+                engine.process (channels, 256, transport, snapshot);
             }
         });
 

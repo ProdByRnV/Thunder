@@ -223,6 +223,8 @@ enum class ParamId : int
     pitchBLevel,
     shapeCustom, // Shape (§9.10)
     // ---- v2.1: after everything in v2.0 ----
+    spacePreDelaySync, // Space (§9.7)
+    spacePreDelayNote,
     toneMidFreq, // Tone (§9.8)
     toneMidGain,
 };
@@ -451,6 +453,10 @@ inline constexpr std::array<ParamDef, kNumParams> kParamDefs {{
     detail::v2_0 (detail::boolParam   (ParamId::shapeCustom, "shapeCustom", "Shape Custom", Group::Shape, false)),
 
     // ==== v2.1: after everything in v2.0, in group order again =======================================================
+
+    // ---- Space (§9.7) ----------------------------------------------------------------------------------------------
+    detail::v2_1 (detail::boolParam     (ParamId::spacePreDelaySync, "spacePreDelaySync", "Pre-delay Sync", Group::Space, false)),
+    detail::v2_1 (detail::choiceParamAt (ParamId::spacePreDelayNote, "spacePreDelayNote", "Pre-delay Note", Group::Space, kPreDelayNoteNames, enumIndex (SyncedRate::Sixteenth) - kPreDelayNoteOffset)),
 
     // ---- Tone (§9.8) -----------------------------------------------------------------------------------------------
     detail::v2_1 (detail::floatParam  (ParamId::toneMidFreq, "toneMidFreq", "Mid Freq", Group::Tone, 100.0f, 10000.0f, 1000.0f, Unit::Hertz, Taper::Log)),

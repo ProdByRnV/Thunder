@@ -106,6 +106,27 @@ double normalisedEqCutoff (double hertz) // 400 + Resp4oct(x) · 19600
 }
 } // namespace
 
+double SpaceModule::syncedPreDelayMs (params::SyncedRate note, double bpm) noexcept
+{
+    const auto longest = static_cast<double> (params::paramDef (ParamId::spacePreDelay).max);
+    auto ms = params::rateLength (note).quarters * 60000.0 / std::clamp (bpm, 1.0, 999.0);
+    while (ms > longest)
+        ms *= 0.5;
+    return ms;
+}
+
+namespace
+{
+// The pre-delay asked for: the knob's, or the synced note's at the song's tempo.
+float wantedPreDelayMs (const params::ParamSnapshot& p, const TransportState& transport) noexcept
+{
+    if (!p.isOn (ParamId::spacePreDelaySync))
+        return p.get (ParamId::spacePreDelay);
+    const auto note = params::preDelayNoteToSynced (static_cast<std::size_t> (p.getInt (ParamId::spacePreDelayNote)));
+    return static_cast<float> (SpaceModule::syncedPreDelayMs (note, transport.bpm));
+}
+} // namespace
+
 SpaceModule::SpaceModule() = default;
 SpaceModule::~SpaceModule() = default;
 
@@ -382,7 +403,7 @@ void SpaceModule::process (juce::dsp::AudioBlock<float>& block, const ProcessCon
     if (firstChunk)
     {
         decay.snapTo (p.get (ParamId::spaceDecay));
-        preDelayMs.snapTo (p.get (ParamId::spacePreDelay));
+        preDelayMs.snapTo (wantedPreDelayMs (p, context.transport));
         damping.snapTo (p.get (ParamId::spaceDamping));
         mix.snapTo (mixTarget);
         applyReverbSettings (true);
@@ -391,7 +412,7 @@ void SpaceModule::process (juce::dsp::AudioBlock<float>& block, const ProcessCon
     else
     {
         decay.setTarget (p.get (ParamId::spaceDecay));
-        preDelayMs.setTarget (p.get (ParamId::spacePreDelay));
+        preDelayMs.setTarget (wantedPreDelayMs (p, context.transport));
         damping.setTarget (p.get (ParamId::spaceDamping));
         mix.setTarget (mixTarget);
     }

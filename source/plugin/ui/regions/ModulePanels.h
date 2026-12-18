@@ -201,9 +201,12 @@ private:
     ThunderKnob& mix;
     ThunderKnob& decay;
     ThunderKnob& preDelay;
+    ThunderKnob& preDelayNote;
+    ParamCheckbox& preDelaySync;
     ThunderKnob& damping;
     params::SpaceMode currentMode = params::SpaceMode::Cloud;
     ParameterWatcher modeWatcher; // Decay reads in seconds for the mode
+    ParameterWatcher syncWatcher; // one Pre-delay knob at a time
 };
 
 // Row 1, in the order the sound goes through them: the high-pass and its slope,

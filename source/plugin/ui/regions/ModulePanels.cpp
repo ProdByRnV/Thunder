@@ -436,12 +436,21 @@ SpacePanel::SpacePanel (juce::AudioProcessorValueTreeState& state)
     , mix (addKnob (ParamId::spaceMix, "Mix"))
     , decay (addKnob (ParamId::spaceDecay, "Decay"))
     , preDelay (addKnob (ParamId::spacePreDelay, "Pre-delay"))
+    , preDelayNote (addKnob (ParamId::spacePreDelayNote, "Pre-delay"))
+    , preDelaySync (addCheckbox (ParamId::spacePreDelaySync, "Sync"))
     , damping (addKnob (ParamId::spaceDamping, "Damping"))
     , modeWatcher (state, ParamId::spaceMode,
                    [this] (float m)
                    {
                        currentMode = static_cast<params::SpaceMode> (juce::roundToInt (m));
                        decay.refreshValueText();
+                   })
+    , syncWatcher (state, ParamId::spacePreDelaySync,
+                   [this] (float on)
+                   {
+                       // Milliseconds, or a note value while synced.
+                       preDelay.setVisible (on < 0.5f);
+                       preDelayNote.setVisible (on >= 0.5f);
                    })
 {
     // Decay reads as the decay time of the current mode (UI.md §11.5).
@@ -459,14 +468,17 @@ juce::String SpacePanel::decayText (double seconds)
 
 void SpacePanel::layoutBody (juce::Rectangle<int> area)
 {
-    mode.setBounds (
-        area.removeFromTop (size::controlHeight).withWidth (mode.getNumSegments() * size::segmentedSegment));
+    // The Sync box sits in the mode row, right above the Pre-delay knob.
+    auto modeRow = area.removeFromTop (size::controlHeight);
+    mode.setBounds (modeRow.withWidth (mode.getNumSegments() * size::segmentedSegment));
+    preDelaySync.setBounds (cell (modeRow, 2).withSizeKeepingCentre (size::checkboxRowWidth / 2, size::controlHeight));
     area.removeFromTop (space::s3);
 
     auto row = area.removeFromTop (knobHeight (ThunderKnob::Size::medium));
     mix.setBounds (knobIn (cell (row, 0), ThunderKnob::Size::medium));
     decay.setBounds (knobIn (cell (row, 1), ThunderKnob::Size::medium));
     preDelay.setBounds (knobIn (cell (row, 2), ThunderKnob::Size::medium));
+    preDelayNote.setBounds (preDelay.getBounds());
     damping.setBounds (knobIn (cell (row, 3), ThunderKnob::Size::medium));
 }
 

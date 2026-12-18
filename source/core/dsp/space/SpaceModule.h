@@ -35,7 +35,10 @@ namespace thunder::dsp
 //               (FR-SPACE-002): Cloud 0.4–20 s, Plate 0.5–8 s, Room 0.2–3 s,
 //               Shimmer 1–20 s
 //   Pre-delay → 0 … 250 ms before the reverb starts (Cloud: never less than
-//               one 256-sample processing block, about 5 ms)
+//               one 256-sample processing block, about 5 ms). With Pre-delay
+//               Sync on (FR-SPACE-004) it is a note value at the song's tempo;
+//               a note longer than 250 ms is halved until it fits, so it stays
+//               on the beat. A tempo change glides it like a knob move.
 //   Damping   → how fast high frequencies die away: the cutoff of the low-pass
 //               inside the reverb's feedback, 18 kHz (0%) down to 1 kHz (100%)
 class SpaceModule final : public Module
@@ -66,6 +69,8 @@ public:
     static double decaySeconds (float decayPercent) noexcept;
     static double decaySeconds (params::SpaceMode mode, float decayPercent) noexcept;
     static double dampingCutoffHz (float dampingPercent) noexcept;
+    // The synced pre-delay for a note value at `bpm`, in milliseconds.
+    static double syncedPreDelayMs (params::SyncedRate note, double bpm) noexcept;
 
     // Whether a mode's engine is running (selected, fading, or ringing out).
     bool isEngineRunning (params::SpaceMode mode) const noexcept;

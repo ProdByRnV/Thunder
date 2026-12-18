@@ -7,6 +7,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <tuple>
+
 using namespace thunder;
 using namespace thunder::test;
 using Catch::Matchers::WithinAbs;
@@ -129,4 +131,65 @@ TEST_CASE ("The reverb is stereo", "[unit][space]")
     for (std::size_t i = 0; i < left.size(); ++i)
         diff += std::abs (static_cast<double> (left[i]) - static_cast<double> (right[i]));
     CHECK (diff > 1.0e-3);
+}
+
+// ---- Pre-delay synced to the tempo (PRD FR-SPACE-004) ------------------------------------------------------------
+
+TEST_CASE ("A synced pre-delay is its note value at the tempo, halved until it fits", "[unit][space]")
+{
+    using params::SyncedRate;
+    CHECK_THAT (SpaceModule::syncedPreDelayMs (SyncedRate::Sixteenth, 120.0), WithinRel (125.0, 1e-9));
+    CHECK_THAT (SpaceModule::syncedPreDelayMs (SyncedRate::Eighth, 120.0), WithinRel (250.0, 1e-9));
+    CHECK_THAT (SpaceModule::syncedPreDelayMs (SyncedRate::SixteenthTriplet, 120.0), WithinRel (250.0 / 3.0, 1e-9));
+    CHECK_THAT (SpaceModule::syncedPreDelayMs (SyncedRate::SixteenthDotted, 100.0), WithinRel (225.0, 1e-9));
+
+    // Longer than 250 ms: half, or a quarter, of the note (still on the beat).
+    CHECK_THAT (SpaceModule::syncedPreDelayMs (SyncedRate::Quarter, 120.0), WithinRel (250.0, 1e-9));
+    CHECK_THAT (SpaceModule::syncedPreDelayMs (SyncedRate::Quarter, 90.0), WithinRel (1000.0 / 6.0, 1e-9));
+    CHECK_THAT (SpaceModule::syncedPreDelayMs (SyncedRate::EighthDotted, 100.0), WithinRel (225.0, 1e-9));
+
+    // Every note value at every tempo lands inside the knob's range.
+    for (std::size_t i = 0; i < params::kPreDelayNoteNames.size(); ++i)
+        for (const auto bpm : {20.0, 60.0, 97.0, 140.0, 300.0})
+        {
+            const auto ms = SpaceModule::syncedPreDelayMs (params::preDelayNoteToSynced (i), bpm);
+            CHECK (ms > 0.0);
+            CHECK (ms <= 250.0);
+        }
+}
+
+TEST_CASE ("Pre-delay Sync holds the reverb back by the note at the song's tempo", "[unit][space]")
+{
+    const auto run = [] (double bpm, std::size_t note)
+    {
+        auto s = space (100.0f, 50.0f, 0.0f);
+        s.set (ParamId::spacePreDelaySync, 1.0f);
+        s.set (ParamId::spacePreDelayNote, static_cast<float> (note));
+        TransportState transport;
+        transport.bpm = bpm;
+        transport.hasHostInfo = true;
+
+        SpaceModule reverb;
+        reverb.prepare ({kSampleRate, 256, 2});
+        auto left = impulse (at (1.0), 0), right = left;
+        for (std::size_t start = 0; start < left.size(); start += 256)
+        {
+            float* channels[] = {left.data() + start, right.data() + start};
+            juce::dsp::AudioBlock<float> block (channels, 2, std::min<std::size_t> (256, left.size() - start));
+            reverb.process (block, ProcessContext{transport, s});
+        }
+        return left;
+    };
+
+    const auto sixteenth = params::enumIndex (params::SyncedRate::Sixteenth) - params::kPreDelayNoteOffset;
+    const auto eighth = params::enumIndex (params::SyncedRate::Eighth) - params::kPreDelayNoteOffset;
+    for (const auto& [bpm, note, ms] : {std::tuple{120.0, eighth, 250.0}, std::tuple{120.0, sixteenth, 125.0},
+                                        std::tuple{80.0, sixteenth, 187.5}})
+    {
+        INFO (bpm << " BPM, " << ms << " ms");
+        const auto out = run (bpm, note);
+        const auto total = energy (out, 0, out.size());
+        CHECK (energy (out, 0, at ((ms - 10.0) / 1000.0)) < total * 1.0e-6); // nothing before the note
+        CHECK (energy (out, 0, at ((ms + 40.0) / 1000.0)) > total * 1.0e-3); // and the reverb right after
+    }
 }

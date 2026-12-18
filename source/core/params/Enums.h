@@ -174,6 +174,18 @@ constexpr SyncedRate shapeRateToSynced (std::size_t shapeRateIndex) noexcept
     return static_cast<SyncedRate> (shapeRateIndex + kShapeRateOffset);
 }
 
+// The synced pre-delay's note values are the synced list from "1/4" on
+// (FR-SPACE-004): its index 0 is SyncedRate::Quarter.
+inline constexpr std::size_t kPreDelayNoteOffset = enumIndex (SyncedRate::Quarter);
+inline constexpr std::array<std::string_view, 9> kPreDelayNoteNames{"1/4", "1/4D", "1/4T",  "1/8",  "1/8D",
+                                                                    "1/8T", "1/16", "1/16D", "1/16T"};
+static_assert (kPreDelayNoteNames.size() + kPreDelayNoteOffset == kSyncedRateNames.size());
+
+constexpr SyncedRate preDelayNoteToSynced (std::size_t preDelayNoteIndex) noexcept
+{
+    return static_cast<SyncedRate> (preDelayNoteIndex + kPreDelayNoteOffset);
+}
+
 // How long one cycle of a synced rate lasts: in bars for the bar values (so they
 // follow the time signature), in quarter notes otherwise.
 struct RateLength

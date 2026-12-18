@@ -48,6 +48,12 @@ TEST_CASE ("Editor snapshot", "[.][editorshot]")
     e.selectModule (2);
     save (e, "module2-200", 2.0f);
 
+    // Space with its pre-delay synced.
+    processor.getValueTreeState().getParameter ("spacePreDelaySync")->setValueNotifyingHost (1.0f);
+    e.selectModule (4);
+    save (e, "space-sync", 1.0f);
+    processor.getValueTreeState().getParameter ("spacePreDelaySync")->setValueNotifyingHost (0.0f);
+
     e.selectModule (0);
     e.openSettings();
     save (e, "settings", 1.0f);

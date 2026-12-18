@@ -45,7 +45,7 @@ TEST_CASE ("The parameter table holds every parameter, each with its release", "
     const std::array<std::string_view, 9> v2_0{"pitchBOn",       "pitchBMode",      "pitchBOctave",
                                                "pitchBInterval", "pitchBDirection", "pitchBSemitones",
                                                "pitchBFine",     "pitchBLevel",     "shapeCustom"};
-    const std::array<std::string_view, 2> v2_1{"toneMidFreq", "toneMidGain"};
+    const std::array<std::string_view, 4> v2_1{"spacePreDelaySync", "spacePreDelayNote", "toneMidFreq", "toneMidGain"};
     CHECK (kNumParams == 75u + v2_0.size() + v2_1.size());
 
     // v1.0's keep their places: what comes later goes behind them.
@@ -111,6 +111,9 @@ TEST_CASE ("Parameter defaults follow the PRD", "[unit][params]")
     CHECK (defaults.getChoice<FilterSlope> (ParamId::hpSlope) == FilterSlope::Db24);
     CHECK_THAT (defaults.get (ParamId::lpFreq), WithinAbs (16000.0, 1e-6));
     CHECK (defaults.getChoice<FilterSlope> (ParamId::lpSlope) == FilterSlope::Db12);
+    CHECK_FALSE (defaults.isOn (ParamId::spacePreDelaySync)); // the knob's milliseconds, as before
+    CHECK (preDelayNoteToSynced (static_cast<std::size_t> (defaults.getInt (ParamId::spacePreDelayNote))) ==
+           SyncedRate::Sixteenth);
     CHECK_THAT (defaults.get (ParamId::toneMidFreq), WithinAbs (1000.0, 1e-6));
     CHECK_THAT (defaults.get (ParamId::toneMidGain), WithinAbs (0.0, 1e-6)); // changes nothing
     CHECK_THAT (defaults.get (ParamId::widthAmount), WithinAbs (100.0, 1e-6));

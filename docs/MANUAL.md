@@ -144,6 +144,7 @@ Reverb on the layer. [On]
 | Mix | How much reverb the layer gets. | 0–100% [40%] |
 | Decay | How long the reverb rings, shown in seconds. Each mode has its own range: Cloud 0.4–20 s, Plate 0.5–8 s, Room 0.2–3 s, Shimmer 1–20 s. | [50%] |
 | Pre-delay | The gap before the reverb starts. | 0–250 ms [20 ms] |
+| Sync | Sets the pre-delay as a note value at your song's tempo instead. A note longer than 250 ms at your tempo is halved until it fits, so it stays on the beat. | 1/4 to 1/16T [Off; 1/16] |
 | Damping | Darkens the reverb's tail. | 0–100% [50%] |
 
 Switching modes lets the old reverb ring out under the new one.
