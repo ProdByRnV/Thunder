@@ -127,6 +127,82 @@ float wantedPreDelayMs (const params::ParamSnapshot& p, const TransportState& tr
 }
 } // namespace
 
+float SpaceModule::swellSample (std::int64_t segmentStart, std::int64_t now, int channel) const noexcept
+{
+    // The previous segment, backwards; silence where nothing is held.
+    const auto index = segmentStart - 1 - (now - segmentStart);
+    return index >= wetHistory.getOldestIndex() && index < wetHistory.getWriteCount() ? wetHistory.read (channel, index)
+                                                                                      : 0.0f;
+}
+
+// Reverse swell: `wet` becomes, where Swell is on, the reverb of the previous
+// segment backwards.
+void SpaceModule::processSwell (int numSamples, const ProcessContext& context) noexcept
+{
+    const auto mode = context.params.getChoice<params::SpaceSwell> (ParamId::spaceSwell);
+    const auto target = mode != params::SpaceSwell::Off ? 1.0f : 0.0f;
+    if (firstSwellChunk)
+        swellLevel.snapTo (target);
+    else
+        swellLevel.setTarget (target);
+    firstSwellChunk = false;
+    if (mode != params::SpaceSwell::Off)
+        swellMode = mode;
+
+    // The reverb as it came, always, so a swell switched on has something to play.
+    const float* channels[2] = {wet[0].data(), wet[1].data()};
+    const auto chunkStart = wetHistory.getWriteCount();
+    wetHistory.write (channels, 2, numSamples);
+    const auto position = clock.next (context.transport, numSamples);
+
+    if (!swellLevel.isSmoothing() && swellLevel.current() <= 0.0f)
+    {
+        swellStart = previousSwellStart = -1; // off: the reverb as it comes, untouched
+        return;
+    }
+
+    // Where the next beat or bar line falls in this chunk, if it does.
+    const auto barSamples = position.quarterNotesPerBar * position.samplesPerQuarter;
+    auto segmentSamples = barSamples;
+    if (swellMode == params::SpaceSwell::Beat)
+    {
+        const auto denominator = std::max (1, context.transport.timeSigDenominator);
+        segmentSamples = std::min (barSamples, 4.0 / denominator * position.samplesPerQuarter);
+    }
+    const auto into = std::fmod ((position.ppq - position.barStart) * position.samplesPerQuarter, segmentSamples);
+    int lineAt = -1;
+    if (position.jumped || into < 1.0 - 1.0e-9)
+        lineAt = 0;
+    else if (const auto toNext = std::ceil (segmentSamples - into - 1.0e-6); toNext < numSamples)
+        lineAt = std::max (0, static_cast<int> (toNext));
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const auto now = chunkStart + i;
+        if ((swellStart < 0 || i == lineAt || now - swellStart >= maxSwellSamples) && now != swellStart)
+        {
+            previousSwellStart = swellStart;
+            swellStart = now;
+            joinPosition = previousSwellStart >= 0 ? 0.0 : 1.0;
+            ++swellsStarted;
+        }
+
+        const auto level = swellLevel.next();
+        const auto joinAngle = static_cast<float> (joinPosition * juce::MathConstants<double>::halfPi);
+        const auto levelAngle = level * juce::MathConstants<float>::halfPi;
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            auto reversed = swellSample (swellStart, now, ch);
+            if (joinPosition < 1.0)
+                reversed = reversed * std::sin (joinAngle) + swellSample (previousSwellStart, now, ch) * std::cos (joinAngle);
+
+            auto& sample = wet[static_cast<std::size_t> (ch)][static_cast<std::size_t> (i)];
+            sample = level >= 1.0f ? reversed : sample * std::cos (levelAngle) + reversed * std::sin (levelAngle);
+        }
+        joinPosition = std::min (1.0, joinPosition + joinStep);
+    }
+}
+
 SpaceModule::SpaceModule() = default;
 SpaceModule::~SpaceModule() = default;
 
@@ -210,6 +286,16 @@ void SpaceModule::prepare (const PrepareSpec& spec)
                          std::ceil (params::paramDef (ParamId::spacePreDelay).max / 1000.0 * spec.sampleRate)) +
                      2 * kReverbBlock;
 
+    // The reverse swell reads up to two segments back (backwards ages the audio
+    // twice as fast), plus a join and a chunk.
+    maxSwellSamples = static_cast<std::int64_t> (kMaxSwellSeconds * spec.sampleRate);
+    wetHistory.prepare (2, static_cast<int> (2 * maxSwellSamples) +
+                               static_cast<int> (std::ceil ((kSwellJoinSeconds + 0.1) * spec.sampleRate)) +
+                               spec.maxBlockSize);
+    clock.prepare (spec.sampleRate);
+    swellLevel.prepare (spec.sampleRate, kModeFadeSeconds);
+    joinStep = 1.0 / std::max (1.0, kSwellJoinSeconds * spec.sampleRate);
+
     // prepare() runs off the audio thread: always clear here.
     quietSamples = 0;
     reset();
@@ -243,6 +329,13 @@ void SpaceModule::reset() noexcept
 
     firstChunk = true;
     firstEngineChunk = true;
+
+    wetHistory.reset();
+    clock.reset();
+    swellStart = previousSwellStart = -1;
+    joinPosition = 1.0;
+    swellsStarted = 0;
+    firstSwellChunk = true;
 }
 
 double SpaceModule::getTailSeconds() const noexcept
@@ -250,7 +343,7 @@ double SpaceModule::getTailSeconds() const noexcept
     // The longest possible tail, whatever the current settings: a host that
     // reads the tail once and keeps it would otherwise cut a longer reverb short
     // (PRD DEC-043). Constant, so it is safe to read from any thread.
-    return kMaxDecaySeconds + params::paramDef (ParamId::spacePreDelay).max / 1000.0;
+    return kMaxDecaySeconds + params::paramDef (ParamId::spacePreDelay).max / 1000.0 + kMaxSwellSeconds;
 }
 
 void SpaceModule::applyReverbSettings (bool force) noexcept
@@ -434,6 +527,7 @@ void SpaceModule::process (juce::dsp::AudioBlock<float>& block, const ProcessCon
 
     processCloud (left, right, numSamples);
     processPlates (left, right, numSamples);
+    processSwell (numSamples, context);
 
     // Equal-power wet/dry: the reverb is uncorrelated with the dry signal, so
     // this keeps the overall level steady as Mix moves. On the way, the

@@ -213,6 +213,8 @@ private:
     ThunderKnob& preDelayNote;
     ParamCheckbox& preDelaySync;
     ThunderKnob& damping;
+    SegmentedControl& swell;
+    juce::Label swellCaption;
     params::SpaceMode currentMode = params::SpaceMode::Cloud;
     ParameterWatcher modeWatcher; // Decay reads in seconds for the mode
     ParameterWatcher syncWatcher; // one Pre-delay knob at a time

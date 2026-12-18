@@ -2,6 +2,9 @@
 
 #include "FdnReverb.h"
 
+#include "core/dsp/grains/GrainBuffer.h"
+#include "core/host/MusicalClock.h"
+
 #include "core/engine/Module.h"
 #include "core/util/Smoother.h"
 
@@ -41,6 +44,14 @@ namespace thunder::dsp
 //               on the beat. A tempo change glides it like a knob move.
 //   Damping   → how fast high frequencies die away: the cutoff of the low-pass
 //               inside the reverb's feedback, 18 kHz (0%) down to 1 kHz (100%)
+//
+// Reverse swell (FR-TIME-005; PRD DEC-087): the reverb's output of each beat or
+// bar plays backwards during the next, in place of the reverb as it comes. A
+// tail that dies away over a bar, reversed, rises over the next and peaks at
+// its end: the swell into each bar line. As Time's Reverse it is the previous
+// segment (no latency); segments join with a 5 ms crossfade and are at most
+// 2 s long (a bar slower than 120 BPM in 4/4 is cut into 2 s pieces from its
+// line). Swell fades in and out over 30 ms; off, the reverb is as it was.
 class SpaceModule final : public Module
 {
 public:
@@ -81,10 +92,18 @@ public:
     // CloudSeed always processes blocks of exactly this many samples (see process()).
     static constexpr int kReverbBlock = 256;
 
+    static constexpr double kMaxSwellSeconds = 2.0;
+    static constexpr double kSwellJoinSeconds = 0.005;
+
+    // For tests: how many swell segments have started since the last reset.
+    std::int64_t getSwellsStarted() const noexcept { return swellsStarted; }
+
 private:
     void applyReverbSettings (bool force) noexcept;
     void processCloud (const float* left, const float* right, int numSamples) noexcept;
     void processPlates (const float* left, const float* right, int numSamples) noexcept;
+    void processSwell (int numSamples, const ProcessContext& context) noexcept;
+    float swellSample (std::int64_t segmentStart, std::int64_t now, int channel) const noexcept;
 
     // Plate, Room and Shimmer, in SpaceMode order after Cloud.
     std::array<FdnReverb, kModes - 1> fdn;
@@ -110,6 +129,17 @@ private:
 
     std::int64_t quietSamples = 0;   // consecutive samples with input and output below kQuietLevel
     std::int64_t quietThreshold = 1; // the longest pre-delay plus a reverb block, in samples
+
+    // Reverse swell: the reverb's output as it came, and two segments read back.
+    GrainBuffer wetHistory;
+    MusicalClock clock;
+    util::LinearSmoother swellLevel; // 0 (the reverb as it comes) … 1 (reversed)
+    params::SpaceSwell swellMode = params::SpaceSwell::Off; // the last one asked for, while fading out
+    std::int64_t swellStart = -1, previousSwellStart = -1;
+    double joinPosition = 1.0, joinStep = 1.0;
+    std::int64_t maxSwellSamples = 1;
+    std::int64_t swellsStarted = 0;
+    bool firstSwellChunk = true;
 };
 
 } // namespace thunder::dsp

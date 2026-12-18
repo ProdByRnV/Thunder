@@ -147,8 +147,9 @@ Reverb on the layer. [On]
 | Pre-delay | The gap before the reverb starts. | 0–250 ms [20 ms] |
 | Sync | Sets the pre-delay as a note value at your song's tempo instead. A note longer than 250 ms at your tempo is halved until it fits, so it stays on the beat. | 1/4 to 1/16T [Off; 1/16] |
 | Damping | Darkens the reverb's tail. | 0–100% [50%] |
+| Reverse Swell | Plays the reverb backwards so it rises into each beat or bar line, in place of the reverb as it comes. Each beat (or bar) swells with the reverb of the one before. | Off, Beat, Bar [Off] |
 
-Switching modes lets the old reverb ring out under the new one.
+Switching modes lets the old reverb ring out under the new one. A swelled bar is at most 2 seconds: at tempos below 120 BPM (in 4/4) the swell covers the bar in 2-second pieces.
 
 ### Tone
 

@@ -147,6 +147,17 @@ enum class TimeReverse
 inline constexpr std::array<std::string_view, 3> kTimeReverseNames{"Off", "Beat", "Bar"};
 static_assert (kTimeReverseNames.size() == enumIndex (TimeReverse::Bar) + 1);
 
+// Space's reverse swell (FR-TIME-005): the reverb of each beat or bar, backwards,
+// rising into the next.
+enum class SpaceSwell
+{
+    Off,
+    Beat,
+    Bar
+};
+inline constexpr std::array<std::string_view, 3> kSpaceSwellNames{"Off", "Beat", "Bar"};
+static_assert (kSpaceSwellNames.size() == enumIndex (SpaceSwell::Bar) + 1);
+
 // The one synced rate list every tempo-synced choice uses (PRD §9.13, DEC-021).
 // D = dotted (1.5 × as long), T = triplet (2/3 as long).
 enum class SyncedRate

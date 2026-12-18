@@ -57,8 +57,9 @@ TEST_CASE ("Editor snapshot", "[.][editorshot]")
         reverse->setValueNotifyingHost (0.0f);
     }
 
-    // Space with its pre-delay synced.
+    // Space with its pre-delay synced and a reverse swell by the bar.
     processor.getValueTreeState().getParameter ("spacePreDelaySync")->setValueNotifyingHost (1.0f);
+    processor.getValueTreeState().getParameter ("spaceSwell")->setValueNotifyingHost (1.0f);
     e.selectModule (4);
     save (e, "space-sync", 1.0f);
     processor.getValueTreeState().getParameter ("spacePreDelaySync")->setValueNotifyingHost (0.0f);

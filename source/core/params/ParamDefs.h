@@ -230,9 +230,10 @@ enum class ParamId : int
     toneMidGain,
     // ---- v2.2: after everything in v2.1 ----
     timeReverse, // Time (§9.4)
+    spaceSwell,  // Space (§9.7)
 };
 
-inline constexpr std::size_t kNumParams = static_cast<std::size_t> (ParamId::timeReverse) + 1;
+inline constexpr std::size_t kNumParams = static_cast<std::size_t> (ParamId::spaceSwell) + 1;
 
 constexpr std::size_t toIndex (ParamId id) noexcept
 {
@@ -476,6 +477,9 @@ inline constexpr std::array<ParamDef, kNumParams> kParamDefs {{
 
     // ---- Time (§9.4) -----------------------------------------------------------------------------------------------
     detail::v2_2 (detail::choiceParam (ParamId::timeReverse, "timeReverse", "Reverse", Group::Time, kTimeReverseNames, TimeReverse::Off)),
+
+    // ---- Space (§9.7) ----------------------------------------------------------------------------------------------
+    detail::v2_2 (detail::choiceParam (ParamId::spaceSwell, "spaceSwell", "Reverse Swell", Group::Space, kSpaceSwellNames, SpaceSwell::Off)),
 }};
 // clang-format on
 

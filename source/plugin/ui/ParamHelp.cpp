@@ -141,6 +141,9 @@ juce::String describe (ParamId id)
             return "The gap before the reverb starts.";
         case ParamId::spaceDamping:
             return "Darkens the reverb's tail.";
+        case ParamId::spaceSwell:
+            return "Plays the reverb backwards so it swells into each beat or bar (each one swells with the reverb "
+                   "of the one before).";
         case ParamId::spacePreDelaySync:
             return "Sets the pre-delay as a note value at your song's tempo.";
         case ParamId::spacePreDelayNote:

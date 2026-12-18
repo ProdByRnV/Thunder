@@ -3,9 +3,12 @@
 All notable changes to Thunder are listed here. Versions follow [Semantic Versioning](https://semver.org).
 Each release's notes on GitHub are taken from its section below.
 
-## Unreleased
+## 2.2.0
+
+Two ways to play things backwards: the layer itself, a beat or a bar at a time, and the reverb swelling into each beat or bar. Projects and presets from earlier versions sound as before.
 
 - **Reverse in Time:** play the layer backwards, a beat or a bar at a time, in step with your song. Each beat (or bar) is the one before it played backwards, joined with the same Smooth as Halftime. It's off unless you choose it.
+- **Reverse swell in Space:** the reverb plays backwards and rises into each beat or bar line, the classic swell into a hit. Each beat (or bar) swells with the reverb of the one before. It's off unless you choose it.
 
 ## 2.1.0
 

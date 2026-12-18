@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <functional>
 #include <tuple>
 
 using namespace thunder;
@@ -192,4 +193,98 @@ TEST_CASE ("Pre-delay Sync holds the reverb back by the note at the song's tempo
         CHECK (energy (out, 0, at ((ms - 10.0) / 1000.0)) < total * 1.0e-6); // nothing before the note
         CHECK (energy (out, 0, at ((ms + 40.0) / 1000.0)) > total * 1.0e-3); // and the reverb right after
     }
+}
+
+// ---- Reverse swell (PRD FR-TIME-005) -----------------------------------------------------------------------------
+
+namespace
+{
+// Runs `input` through a fresh reverb while the host plays from the song's start at 120 BPM.
+std::vector<float> runSwell (const std::vector<float>& input, const ParamSnapshot& s, std::int64_t* swells = nullptr,
+                             const std::function<ParamSnapshot (std::size_t)>& changing = {})
+{
+    SpaceModule reverb;
+    reverb.prepare ({kSampleRate, 256, 2});
+    TransportState transport;
+    transport.bpm = 120.0;
+    transport.isPlaying = true;
+    transport.hasHostInfo = true;
+    auto left = input, right = input;
+    for (std::size_t start = 0; start < left.size(); start += 256)
+    {
+        const auto n = std::min<std::size_t> (256, left.size() - start);
+        float* channels[] = {left.data() + start, right.data() + start};
+        juce::dsp::AudioBlock<float> block (channels, 2, n);
+        const auto settings = changing ? changing (start) : s;
+        reverb.process (block, ProcessContext{transport, settings});
+        transport = transport.advancedBy (static_cast<int> (n), kSampleRate);
+    }
+    if (swells != nullptr)
+        *swells = reverb.getSwellsStarted();
+    return left;
+}
+
+ParamSnapshot swellSettings (params::SpaceSwell swell)
+{
+    auto s = space (100.0f, 50.0f, 0.0f);
+    test::setChoice (s, ParamId::spaceMode, params::SpaceMode::Room);
+    test::setChoice (s, ParamId::spaceSwell, swell);
+    return s;
+}
+} // namespace
+
+TEST_CASE ("Reverse swell plays each bar's reverb backwards during the next, rising into its line", "[unit][space]")
+{
+    constexpr std::size_t bar = 96000; // 4/4 at 120 BPM
+    const auto input = impulse (3 * bar, 0);
+    const auto plain = runSwell (input, swellSettings (params::SpaceSwell::Off));
+    std::int64_t swells = 0;
+    const auto swelled = runSwell (input, swellSettings (params::SpaceSwell::Bar), &swells);
+    CHECK (swells == 3);
+
+    // Nothing came before the first bar.
+    CHECK (energy (swelled, 1, bar - 300) < 1.0e-12);
+
+    // After the 5 ms join, sample for sample the reverb of the bar before, backwards.
+    int wrong = 0;
+    for (std::size_t t = 300; t < bar - 300; ++t)
+        if (std::abs (swelled[bar + t] - plain[bar - 1 - t]) > 1.0e-7f)
+            ++wrong;
+    CHECK (wrong == 0);
+
+    // The tail dies away over bar 1, so bar 2 swells: far more at its end than its start.
+    const auto tenth = bar / 10;
+    CHECK (energy (swelled, 2 * bar - tenth - 300, 2 * bar - 300) > 10.0 * energy (swelled, bar + 300, bar + tenth));
+}
+
+TEST_CASE ("Reverse swell follows the beats, and switches without clicks", "[unit][space]")
+{
+    std::int64_t swells = 0;
+    runSwell (std::vector<float> (48000, 0.0f), swellSettings (params::SpaceSwell::Beat), &swells);
+    CHECK (swells == 2); // two beats in a second at 120 BPM
+
+    // A tone through the reverb, Swell on and off every 0.15 s.
+    const auto tone = sine (220.0, kSampleRate, 2.0, 0.3f);
+    const auto largestStep = [] (const std::vector<float>& s)
+    {
+        float step = 0.0f;
+        for (std::size_t i = 1; i < s.size(); ++i)
+            step = std::max (step, std::abs (s[i] - s[i - 1]));
+        return step;
+    };
+    auto settings = swellSettings (params::SpaceSwell::Off);
+    settings.set (ParamId::spaceMix, 50.0f);
+    const auto steady = largestStep (runSwell (tone, settings));
+    const auto switching = runSwell (tone, settings, nullptr,
+                                     [&settings] (std::size_t start)
+                                     {
+                                         auto s = settings;
+                                         test::setChoice (s, ParamId::spaceSwell,
+                                                          (start / 7200) % 2 == 0 ? params::SpaceSwell::Off
+                                                                                  : params::SpaceSwell::Beat);
+                                         return s;
+                                     });
+    CHECK (allFinite (switching));
+    INFO ("steady " << steady << ", switching " << largestStep (switching));
+    CHECK (largestStep (switching) < 2.0f * steady + 0.01f);
 }

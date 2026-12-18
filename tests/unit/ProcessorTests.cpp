@@ -57,13 +57,14 @@ TEST_CASE ("The processor exposes every parameter from the table", "[unit][plugi
     // Hosts list them in the table's order: a group for each module, then the
     // groups with what v2.0 added, then v2.1's.
     const auto groups = processor.getParameterTree().getSubgroups (false);
-    REQUIRE (groups.size() == static_cast<int> (params::kGroupDefs.size()) + 5);
+    REQUIRE (groups.size() == static_cast<int> (params::kGroupDefs.size()) + 6);
     const auto last = static_cast<int> (params::kGroupDefs.size());
     CHECK (groups[last]->getID() == "pitch2");
     CHECK (groups[last + 1]->getID() == "shape2");
     CHECK (groups[last + 2]->getID() == "space21");
     CHECK (groups[last + 3]->getID() == "tone21");
     CHECK (groups[last + 4]->getID() == "time22");
+    CHECK (groups[last + 5]->getID() == "space22");
     for (std::size_t i = 0; i < params::kNumParams; ++i)
     {
         const auto* p =

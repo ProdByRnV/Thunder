@@ -459,6 +459,7 @@ SpacePanel::SpacePanel (juce::AudioProcessorValueTreeState& state)
     , preDelayNote (addKnob (ParamId::spacePreDelayNote, "Pre-delay"))
     , preDelaySync (addCheckbox (ParamId::spacePreDelaySync, "Sync"))
     , damping (addKnob (ParamId::spaceDamping, "Damping"))
+    , swell (addSegmented (ParamId::spaceSwell))
     , modeWatcher (state, ParamId::spaceMode,
                    [this] (float m)
                    {
@@ -473,6 +474,10 @@ SpacePanel::SpacePanel (juce::AudioProcessorValueTreeState& state)
                        preDelayNote.setVisible (on >= 0.5f);
                    })
 {
+    setUpCaption (swellCaption, "REVERSE SWELL");
+    swellCaption.setJustificationType (juce::Justification::centredRight);
+    body.addAndMakeVisible (swellCaption);
+
     // Decay reads as the decay time of the current mode (UI.md §11.5).
     decay.setValueFormatter (
         [this] (double percent)
@@ -500,6 +505,12 @@ void SpacePanel::layoutBody (juce::Rectangle<int> area)
     preDelay.setBounds (knobIn (cell (row, 2), ThunderKnob::Size::medium));
     preDelayNote.setBounds (preDelay.getBounds());
     damping.setBounds (knobIn (cell (row, 3), ThunderKnob::Size::medium));
+
+    // The reverse swell, under the knobs.
+    area.removeFromTop (space::s3);
+    auto swellRow = area.removeFromTop (size::controlHeight);
+    swellCaption.setBounds (cell (swellRow, 0).withTrimmedRight (space::s2));
+    swell.setBounds (cell (swellRow, 1).withWidth (swell.getNumSegments() * size::segmentedSegment));
 }
 
 // ---- Tone (§11.6)

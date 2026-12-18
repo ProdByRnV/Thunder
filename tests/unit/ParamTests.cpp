@@ -47,7 +47,7 @@ TEST_CASE ("The parameter table holds every parameter, each with its release", "
                                                "pitchBInterval", "pitchBDirection", "pitchBSemitones",
                                                "pitchBFine",     "pitchBLevel",     "shapeCustom"};
     const std::array<std::string_view, 4> v2_1{"spacePreDelaySync", "spacePreDelayNote", "toneMidFreq", "toneMidGain"};
-    const std::array<std::string_view, 1> v2_2{"timeReverse"};
+    const std::array<std::string_view, 2> v2_2{"timeReverse", "spaceSwell"};
     CHECK (kNumParams == 75u + v2_0.size() + v2_1.size() + v2_2.size());
 
     // v1.0's keep their places: what comes later goes behind them.
@@ -131,6 +131,7 @@ TEST_CASE ("Parameter defaults follow the PRD", "[unit][params]")
     CHECK (defaults.isOn (ParamId::grainScaleLock));
     CHECK (defaults.getChoice<HalftimeSpeed> (ParamId::halftimeSpeed) == HalftimeSpeed::Half);
     CHECK (defaults.getChoice<TimeReverse> (ParamId::timeReverse) == TimeReverse::Off); // Halftime, as before
+    CHECK (defaults.getChoice<SpaceSwell> (ParamId::spaceSwell) == SpaceSwell::Off);    // the reverb as it comes
     CHECK_THAT (defaults.get (ParamId::halftimeSmooth), WithinAbs (30.0, 1e-6));
     CHECK_THAT (defaults.get (ParamId::staticAmount), WithinAbs (30.0, 1e-6));
     CHECK_THAT (defaults.get (ParamId::staticRate), WithinAbs (0.5, 1e-6));
