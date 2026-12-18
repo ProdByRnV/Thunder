@@ -1,6 +1,6 @@
 # Thunder manual
 
-Thunder turns a melody into a textured layer that sits underneath it: shifted in pitch, broken into grains, washed in reverb, filtered and given movement, all in time and in key with your song. You can play the layer live, capture a few bars of it to a WAV file, and drag that file into your arrangement.
+Thunder turns a melody into a textured layer that sits underneath it: shifted in pitch, broken into grains, washed in reverb, filtered and given movement, all in time and in key with your song. You can play the layer live, let Thunder make layers for your melody to choose from, capture a few bars to a WAV file, and drag that file into your arrangement.
 
 This manual goes through Thunder from left to right and top to bottom. For installing, see the [README](../README.md).
 
@@ -28,7 +28,7 @@ Thunder is made by [@ProdByRnV](https://www.instagram.com/prodbyrnv/). Follow on
 1. Put Thunder as an effect on the track that plays your melody. A single-note melody works best: a lead, a pluck, a vocal line, a piano phrase.
 2. Set **Key** and **Scale** in the top bar to your song's key, or let Thunder listen and suggest one (see [Key and scale](#key-and-scale)).
 3. Press play. At the default settings you hear your melody with a layer an octave above it: grainy, wide and reverberant, kept about 6 dB under the melody.
-4. Click a module in the chain to shape the layer, or step through the presets with ◄ and ►.
+4. Click a module in the chain to shape the layer, step through the presets with ◄ and ►, or let [Generate](#generate) make four layers for your melody.
 5. When you like what you hear, capture 4 bars and drag them into your arrangement.
 
 Thunder delays its output by about 82 ms (Standard quality) and tells your DAW, which lines everything up again. You don't need to do anything about it.
@@ -353,7 +353,7 @@ The gear in the top bar.
 - **Layer Only on a separate track:** put Thunder on a copy of the melody track (or a send) in Layer Only, so the layer gets its own fader and effects.
 - **Bounce, don't hold:** capture the layer you like and drag it in. The file stays in time and frees the CPU.
 - **Movement that repeats:** Static, Variation, Shape and Time all follow your song's position, so a loop plays back the same each time.
-- **CPU:** if your computer struggles, set Quality to Eco in Settings, switch off modules you don't need, or capture the layer and disable Thunder.
+- **CPU:** if your computer struggles, set Quality to Eco in Settings, switch off modules you don't need (Pitch B uses about as much as the first voice), or capture the layer and disable Thunder.
 
 ## Troubleshooting
 
@@ -366,6 +366,10 @@ The gear in the top bar.
 **I don't hear the layer.** Check that Mix isn't at 0% and Layer isn't turned right down, and that at least Pitch or Grains is on. Duck turns the layer down while your melody plays.
 
 **The capture didn't start.** Captures start on the next bar line while your DAW is playing. A capture is cancelled if playback stops or jumps before it finishes.
+
+**Generate says "Drop a melody on Thunder or capture its input first".** Generate makes layers from a melody Thunder has as audio. Drop an audio file on the window, or capture a few bars of its input (see [Source files and input capture](#source-files-and-input-capture)).
+
+**Generate says the source is silent.** The file or capture has no sound in it. Load another one, or capture again while the melody plays.
 
 **Dragging the capture doesn't work.** Right-click the chip and use Save as… or Show in folder, then drag the file in from there.
 

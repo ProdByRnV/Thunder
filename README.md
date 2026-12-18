@@ -6,10 +6,10 @@ For Windows, macOS and Linux.
 
 Thunder is an audio effect plugin for your DAW that turns a simple melody into a textured background layer that sits musically underneath the original. Instead of stacking a pitch shifter, granulator, reverb, EQ and volume shaper, you insert Thunder and get one layer that already works in the mix:
 
-- **In-key harmony** — shift the layer by octaves, semitones, or by intervals that stay in your song's key.
+- **In-key harmony** — shift the layer by octaves, semitones, or by intervals that stay in your song's key, and add a second voice for two-part harmonies.
 - **Grains, space and tone** — granular texture, lush reverb, filtering and stereo width.
-- **Rhythm and movement** — halftime, tempo-synced volume shapes, and random "static" movement locked to your song.
-- **Mix-safe by default** — automatic level matching, a high-pass on the layer, and a safety limiter.
+- **Rhythm and movement** — halftime, tempo-synced volume shapes (or draw your own), and random "static" movement locked to your song.
+- **Mix-safe by default** — automatic level matching, a high-pass on the layer, ducking that makes room for your melody, and a safety limiter.
 - **Perform** — one Storm knob that builds the whole sound, hold-to-play strikes, a Riser that peaks on the bar line, and Morph between two sounds.
 - **Generate** — four different layers made for your melody: hear them in your song, then apply one or drag it in as audio.
 - **Capture and drag** — record a few bars of the layer to WAV and drag it straight into your DAW.
