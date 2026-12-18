@@ -45,6 +45,8 @@ target_sources(ThunderCore INTERFACE
     core/source/SourceRef.h
     core/capture/CaptureController.cpp
     core/capture/CaptureController.h
+    core/capture/CaptureCleanup.cpp
+    core/capture/CaptureCleanup.h
     core/capture/CaptureNaming.cpp
     core/capture/CaptureNaming.h
     core/capture/CaptureStatus.cpp

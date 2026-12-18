@@ -1,5 +1,7 @@
 #include "UserSettings.h"
 
+#include "core/capture/CaptureCleanup.h"
+
 #include <juce_data_structures/juce_data_structures.h>
 
 namespace thunder::state
@@ -10,6 +12,7 @@ namespace
 // Keys in settings.xml. Part of the file format: never rename one.
 constexpr const char* kCapturesFolderKey = "capturesFolder";
 constexpr const char* kCaptureFormatKey = "captureFormat";
+constexpr const char* kDeleteCapturesKey = "deleteCapturesAfterDays";
 constexpr const char* kPreservePresetSessionKey = "preservePresetSession";
 constexpr const char* kPresetAuthorKey = "presetAuthor";
 constexpr const char* kUiScaleKey = "uiScale";
@@ -77,6 +80,11 @@ UserSettings UserSettings::load (const juce::File& file)
     if (properties.getValue (kCaptureFormatKey) == kFormat32f)
         settings.captureFormat = capture::CaptureFormat::Float32;
 
+    // Only a period Settings offers; anything else is off, so nothing is
+    // deleted that the user didn't ask for.
+    if (const auto days = properties.getIntValue (kDeleteCapturesKey, 0); capture::isCleanupPeriod (days))
+        settings.deleteCapturesAfterDays = days;
+
     settings.preservePresetSession = properties.getBoolValue (kPreservePresetSessionKey, true);
     settings.presetAuthor = properties.getValue (kPresetAuthorKey).trim().substring (0, 128);
 
@@ -119,6 +127,7 @@ bool UserSettings::save (const juce::File& file) const
     properties.setValue (kCapturesFolderKey,
                          capturesFolder == juce::File() ? juce::String() : capturesFolder.getFullPathName());
     properties.setValue (kCaptureFormatKey, captureFormat == capture::CaptureFormat::Float32 ? kFormat32f : kFormat24);
+    properties.setValue (kDeleteCapturesKey, capture::isCleanupPeriod (deleteCapturesAfterDays) ? deleteCapturesAfterDays : 0);
     properties.setValue (kPreservePresetSessionKey, preservePresetSession);
     properties.setValue (kPresetAuthorKey, presetAuthor);
     if (uiScale > 0.0f)

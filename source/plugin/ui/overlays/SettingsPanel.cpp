@@ -29,6 +29,7 @@ enum Row
     tooltipsRow,
     formatRow,
     folderRow,
+    cleanupRow,
     preserveRow,
     kRows
 };
@@ -130,6 +131,19 @@ SettingsPanel::SettingsPanel (ThunderProcessor& p, float currentScale)
     defaultFolderButton.onClick = [this] { setCapturesFolder ({}); };
     addChildComponent (defaultFolderButton);
 
+    addLabel ("Delete old captures");
+    cleanupBox.setTitle ("Delete old captures");
+    cleanupBox.setTooltip ("Moves captures older than this from the captures folder to the Recycle Bin (Trash). "
+                           "Only Thunder's own captures go. A song that still plays one from there would lose it");
+    for (const auto days : capture::kCleanupPeriods)
+        cleanupBox.addItem (days == 0 ? juce::String ("Never") : "After " + juce::String (days) + " days", days + 1);
+    cleanupBox.onChange = [this]
+    {
+        if (const auto id = cleanupBox.getSelectedId(); id > 0)
+            setDeleteCapturesAfterDays (id - 1);
+    };
+    addAndMakeVisible (cleanupBox);
+
     addLabel ("Keep Key, Scale and Output Mode when loading presets");
     preserveToggle.setTooltip ("Loading a preset leaves your key, scale and output mode as they are");
     preserveToggle.onClick = [this] { setPreserveSession (preserveToggle.getToggleState()); };
@@ -161,6 +175,7 @@ void SettingsPanel::refresh()
     viewControl.setSelectedOption (settings.spectrumByDefault ? 1 : 0);
     qualityControl.setSelectedOption (static_cast<int> (params::enumIndex (processor.getQuality())));
     formatControl.setSelectedOption (settings.captureFormat == capture::CaptureFormat::Float32 ? 1 : 0);
+    cleanupBox.setSelectedId (settings.deleteCapturesAfterDays + 1, juce::dontSendNotification);
     preserveToggle.setToggleState (processor.getPresetManager().getPreserveSession(), juce::dontSendNotification);
 
     const auto folder = settings.getCapturesFolder();
@@ -236,6 +251,9 @@ void SettingsPanel::resized()
                 break;
             case formatRow:
                 formatControl.setBounds (control (row, 2 * size::segmentedSegment, size::controlHeight));
+                break;
+            case cleanupRow:
+                cleanupBox.setBounds (control (row, size::barsDropdownWidth + space::s4, size::controlHeight));
                 break;
             case folderRow:
             {
@@ -318,6 +336,15 @@ void SettingsPanel::setCapturesFolder (const juce::File& folder)
     settings.capturesFolder = folder;
     settings.save (processor.getSettingsFile());
     refresh();
+}
+
+void SettingsPanel::setDeleteCapturesAfterDays (int days)
+{
+    auto settings = state::UserSettings::load (processor.getSettingsFile());
+    settings.deleteCapturesAfterDays = capture::isCleanupPeriod (days) ? days : 0;
+    settings.save (processor.getSettingsFile());
+    refresh();
+    processor.cleanUpOldCaptures (true);
 }
 
 void SettingsPanel::setPreserveSession (bool preserve)

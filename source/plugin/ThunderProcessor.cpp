@@ -189,6 +189,7 @@ void ThunderProcessor::processPart (float* const* channels, int numSamples, cons
 
 juce::AudioProcessorEditor* ThunderProcessor::createEditor()
 {
+    cleanUpOldCaptures (false);
     return new ThunderEditor (*this);
 }
 
@@ -416,6 +417,12 @@ void ThunderProcessor::applyQuality (params::Quality quality)
 juce::File ThunderProcessor::getCapturesFolder() const
 {
     return state::UserSettings::load (settingsFile).getCapturesFolder();
+}
+
+void ThunderProcessor::cleanUpOldCaptures (bool now)
+{
+    const auto settings = state::UserSettings::load (settingsFile);
+    captureCleaner.start (settings.getCapturesFolder(), settings.deleteCapturesAfterDays, now);
 }
 
 void ThunderProcessor::armCapture()

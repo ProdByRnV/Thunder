@@ -20,7 +20,7 @@ namespace thunder::ui
 // project's (it can change the latency):
 //   UI scale · Visualiser (the view new projects open with) · Quality · Reduce
 //   motion · Frame rate · Show tooltips · Capture format · Captures folder ·
-//   Keep Key, Scale and Output Mode when loading presets.
+//   Delete old captures · Keep Key, Scale and Output Mode when loading presets.
 class SettingsPanel final : public juce::Component
 {
 public:
@@ -48,6 +48,7 @@ public:
     void setFrameRate (int framesPerSecond); // 30 or 60
     void setCaptureFormat (bool float32);
     void setCapturesFolder (const juce::File& folder); // juce::File() = the default
+    void setDeleteCapturesAfterDays (int days);        // 0 (never), 7, 30 or 90
     void setPreserveSession (bool preserve);
     void close();
 
@@ -55,6 +56,7 @@ public:
     juce::Rectangle<int> popoverBounds() const;
 
     juce::ComboBox& getScaleBox() noexcept { return scaleBox; }
+    juce::ComboBox& getCleanupBox() noexcept { return cleanupBox; }
     juce::String getFolderText() const { return folderText.getText(); }
 
 private:
@@ -82,6 +84,7 @@ private:
     juce::Label folderText;
     ThunderButton changeFolderButton{juce::String::fromUTF8 ("Change\xe2\x80\xa6")};
     IconButton defaultFolderButton{"Use the default captures folder", icons::reset()};
+    juce::ComboBox cleanupBox;
     PillToggle preserveToggle{"Keep Key, Scale and Output Mode when loading presets"};
     std::unique_ptr<juce::FileChooser> chooser;
 

@@ -283,7 +283,7 @@ If dragging doesn't work in your DAW, right-click the chip: **Save as…** and *
 
 - A loop that wraps around on a bar line keeps recording. If playback stops or jumps elsewhere, the capture is cancelled and no file is left behind.
 - A capture armed while your DAW exports the song records during the export.
-- Files are 24-bit or 32-bit float (Settings) at your project's sample rate, saved in `Documents/Thunder/Captures` or a folder you choose, with names like `Thunder_A-min_140bpm_4bars_20261121-143005.wav`.
+- Files are 24-bit or 32-bit float (Settings) at your project's sample rate, saved in `Documents/Thunder/Captures` or a folder you choose, with names like `Thunder_A-min_140bpm_4bars_20261121-143005.wav`. Settings can delete old ones for you.
 - Thunder on several tracks can capture at the same time; each capture gets its own file.
 - **+N** next to the chip opens the capture tray: your last 8 captures in this project, newest first. Drag any of them like a new one, or right-click for Show in folder and Remove from tray.
 
@@ -346,6 +346,7 @@ The gear in the top bar.
 | Frame rate | How often the visualiser and animations update: 30 or 60 times a second (Eco always uses 30). |
 | Tooltips | Show or hide the descriptions when hovering over controls. |
 | Capture format and folder | 24-bit or 32-bit float, and where captures are saved. |
+| Delete old captures | **Never** (the default), or after 7, 30 or 90 days: captures older than that are moved to the Recycle Bin (Trash on a Mac) when you open Thunder, and straight away when you choose it. Only Thunder's own captures in the captures folder go; your other files, and anything in folders inside it, stay. Most DAWs play a dragged-in capture from where it is, so a song that still uses an old capture would lose it: save or consolidate the audio into your project first, or move captures you want to keep into a folder of their own. |
 | Keep Key, Scale and Output Mode | Whether loading a preset keeps them. |
 
 **About** (ⓘ or the logo) shows the version, the plugin format, your system and DAW, who made Thunder (click **Made by @ProdByRnV** to open Instagram), and a link for reporting an issue. **Copy details** copies them for your report.

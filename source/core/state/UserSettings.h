@@ -17,6 +17,7 @@ struct UserSettings
 {
     juce::File capturesFolder;                                            // empty → the default
     capture::CaptureFormat captureFormat = capture::CaptureFormat::Int24; // PRD FR-CAPT-005
+    int deleteCapturesAfterDays = 0; // 0 (never), 7, 30 or 90 (PRD FR-CAPT-010)
     bool preservePresetSession = true; // keep Key, Scale and Output Mode when loading presets (FR-PRESET-006)
     juce::String presetAuthor;         // remembered after the first save (UI.md §9.16)
     float uiScale = 0.0f;              // the editor size last chosen (UI.md §10.3); 0 = not set
@@ -55,6 +56,7 @@ struct UserSettings
     bool operator== (const UserSettings& other) const noexcept
     {
         return capturesFolder == other.capturesFolder && captureFormat == other.captureFormat &&
+               deleteCapturesAfterDays == other.deleteCapturesAfterDays &&
                preservePresetSession == other.preservePresetSession && presetAuthor == other.presetAuthor &&
                juce::exactlyEqual (uiScale, other.uiScale) && showTooltips == other.showTooltips &&
                spectrumByDefault == other.spectrumByDefault && visualiserBars == other.visualiserBars &&

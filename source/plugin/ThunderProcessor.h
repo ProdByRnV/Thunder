@@ -2,6 +2,7 @@
 
 #include "bridge/UiBridge.h"
 #include "core/analysis/AnalysisWorker.h"
+#include "core/capture/CaptureCleanup.h"
 #include "core/capture/CaptureStatus.h"
 #include "core/capture/CaptureTray.h"
 #include "core/capture/CaptureWriter.h"
@@ -112,6 +113,12 @@ public:
     }
     const juce::File& getSettingsFile() const noexcept { return settingsFile; }
 
+    // [MSG] Cleans up old captures on a thread of its own if the user chose a
+    // period in Settings (PRD FR-CAPT-010): when the editor opens (at most once
+    // an hour in a process), and at once (`now`) when the setting changes.
+    void cleanUpOldCaptures (bool now);
+    capture::CaptureCleaner& getCaptureCleaner() noexcept { return captureCleaner; }
+
     // [MSG] Presets (PRD FR-PRESET-*).
     PresetManager& getPresetManager() noexcept { return presetManager; }
 
@@ -212,6 +219,7 @@ private:
     generation::Workbench workbench;
     UiBridge uiBridge{engine.getVisualTap()};
     juce::File settingsFile;
+    capture::CaptureCleaner captureCleaner;
 
     mutable juce::CriticalSection sessionLock; // never taken on the audio thread
     state::SessionState session;
