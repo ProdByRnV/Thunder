@@ -3,6 +3,7 @@
 #include "core/params/ParamDefs.h"
 #include "core/params/ParamText.h"
 
+#include <array>
 #include <cmath>
 
 namespace thunder
@@ -72,19 +73,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
     // Hosts list parameters in this order, and some remember them by their
-    // place in it: what v2.0 adds comes in groups of its own after all of
-    // v1.0's.
-    for (const auto later : {false, true})
+    // place in it: what each later release adds comes in groups of its own
+    // after all earlier ones' (v2.0's groups end in "2", v2.1's in "21").
+    static constexpr std::array<const char*, kLaterReleases.size() + 1> suffixes{"", "2", "21"};
+    for (std::size_t block = 0; block < suffixes.size(); ++block)
         for (const auto& group : kGroupDefs)
         {
             auto parameterGroup = std::make_unique<juce::AudioProcessorParameterGroup> (
-                toJuceString (group.id) + (later ? "2" : ""), toJuceString (group.name), "|");
+                toJuceString (group.id) + suffixes[block], toJuceString (group.name), "|");
 
             for (const auto& def : kParamDefs)
-                if (def.group == group.group && (def.versionHint > kReleaseV1_0) == later)
+                if (def.group == group.group && releaseBlock (def.versionHint) == static_cast<int> (block))
                     parameterGroup->addChild (createParameter (def));
 
-            if (!later || !parameterGroup->getParameters (false).isEmpty())
+            if (block == 0 || !parameterGroup->getParameters (false).isEmpty())
                 layout.add (std::move (parameterGroup));
         }
 

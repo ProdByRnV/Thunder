@@ -105,6 +105,15 @@ TEST_CASE ("Editor snapshot with the visualiser playing", "[.][editorshot]")
     test::playMelody (processor, head, 0.5, rate, 512, frame);
     save (e, "visualiser-tone", 1.0f);
 
+    // With the mid band boosting.
+    for (const auto& [id, value] : {std::pair<const char*, float>{"toneMidFreq", 2500.0f}, {"toneMidGain", 6.0f}})
+    {
+        auto* p = apvts.getParameter (id);
+        p->setValueNotifyingHost (p->convertTo0to1 (value));
+    }
+    test::playMelody (processor, head, 0.5, rate, 512, frame);
+    save (e, "visualiser-tone-mid", 1.0f);
+
     processor.setPlayHead (nullptr);
     processor.editorBeingDeleted (editor.get());
 }

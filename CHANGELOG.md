@@ -3,6 +3,10 @@
 All notable changes to Thunder are listed here. Versions follow [Semantic Versioning](https://semver.org).
 Each release's notes on GitHub are taken from its section below.
 
+## Unreleased
+
+- **Mid band in Tone:** boost or cut the layer around a frequency you choose, up to 12 dB either way: a little presence, or a dip that leaves room for a vocal. Set it with the Mid freq and Mid gain knobs, or drag the middle handle on the filter curve. It starts at 0 dB, so your projects and presets sound as before.
+
 ## 2.0.0
 
 Thunder can now make layers for you. Give it your melody, press Generate, and choose from four layers made for it. This release also adds a second pitch voice for harmonies, shapes you draw yourself and a Duck mode that works by frequency.

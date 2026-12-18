@@ -477,6 +477,8 @@ TonePanel::TonePanel (juce::AudioProcessorValueTreeState& state, const VisualMod
     : ModulePanel (state, "Tone", ParamId::toneOn)
     , highPass (addKnob (ParamId::hpFreq, "High-pass"))
     , highPassSlope (addSegmented (ParamId::hpSlope, {}, {"12", "24"}))
+    , midFrequency (addKnob (ParamId::toneMidFreq, "Mid freq"))
+    , midGain (addKnob (ParamId::toneMidGain, "Mid gain"))
     , lowPass (addKnob (ParamId::lpFreq, "Low-pass"))
     , lowPassSlope (addSegmented (ParamId::lpSlope, {}, {"12", "24"}))
     , curve (visuals, state, true)
@@ -493,14 +495,21 @@ TonePanel::TonePanel (juce::AudioProcessorValueTreeState& state, const VisualMod
 
 void TonePanel::layoutBody (juce::Rectangle<int> area)
 {
+    // Each column holds two: a knob on the left and its slope (or the second
+    // mid knob) on the right.
     auto row = area.removeFromTop (knobHeight (ThunderKnob::Size::medium));
+    const auto left = [] (juce::Rectangle<int> c) { return c.removeFromLeft (c.getWidth() / 2); };
+    const auto right = [] (juce::Rectangle<int> c) { return c.withTrimmedLeft (c.getWidth() / 2); };
     const auto slope = [] (juce::Rectangle<int> c)
-    { return c.withSizeKeepingCentre (2 * size::segmentedSegment, size::controlHeight); };
+    { return c.withSizeKeepingCentre (size::segmentedSegment, size::controlHeight); };
+    const auto medium = ThunderKnob::Size::medium;
 
-    highPass.setBounds (knobIn (cell (row, 0), ThunderKnob::Size::medium));
-    highPassSlope.setBounds (slope (cell (row, 1)));
-    lowPass.setBounds (knobIn (cell (row, 2), ThunderKnob::Size::medium));
-    lowPassSlope.setBounds (slope (cell (row, 3)));
+    highPass.setBounds (knobIn (left (cell (row, 0)), medium));
+    highPassSlope.setBounds (slope (right (cell (row, 0))));
+    midFrequency.setBounds (knobIn (left (cell (row, 1)), medium));
+    midGain.setBounds (knobIn (right (cell (row, 1)), medium));
+    lowPass.setBounds (knobIn (left (cell (row, 2)), medium));
+    lowPassSlope.setBounds (slope (right (cell (row, 2))));
 
     area.removeFromTop (space::s2);
     auto row2 = area.removeFromTop (size::toneCurveHeight);

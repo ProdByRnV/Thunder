@@ -53,6 +53,19 @@ public:
         return highPass ? x - c.k * v1 - v2 : v2;
     }
 
+    // [RT] One sample through the filter; returns the band-pass output (its
+    // peak is 1/damping, at the cutoff).
+    float band (int channel, float x, const Coefficients& c) noexcept
+    {
+        auto& s = state[static_cast<std::size_t> (channel)];
+        const auto v3 = x - s.ic2;
+        const auto v1 = c.a1 * s.ic1 + c.a2 * v3;
+        const auto v2 = s.ic2 + c.a2 * s.ic1 + c.a3 * v3;
+        s.ic1 = 2.0f * v1 - s.ic1;
+        s.ic2 = 2.0f * v2 - s.ic2;
+        return v1;
+    }
+
 private:
     struct State
     {

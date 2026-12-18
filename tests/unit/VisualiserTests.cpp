@@ -752,6 +752,26 @@ TEST_CASE ("The filter curve is the Tone module's real response", "[unit][visual
             CHECK_THAT (curve.decibelsAt (hz, kRate), WithinAbs (measured (settings, hz), 0.3));
         }
     }
+
+    // With the mid band boosting or cutting between them.
+    for (const auto db : {9.0f, -12.0f})
+    {
+        auto settings = params::ParamSnapshot::defaults();
+        settings.set (ParamId::hpFreq, 100.0f);
+        settings.set (ParamId::toneMidFreq, 1500.0f);
+        settings.set (ParamId::toneMidGain, db);
+
+        ui::FilterResponse curve;
+        curve.highPassHz = 100.0f;
+        curve.midHz = 1500.0f;
+        curve.midDb = db;
+
+        for (const auto hz : {100.0, 500.0, 1000.0, 1500.0, 2500.0, 6000.0, 15000.0})
+        {
+            INFO (db << " dB mid at " << hz << " Hz");
+            CHECK_THAT (curve.decibelsAt (hz, kRate), WithinAbs (measured (settings, hz), 0.3));
+        }
+    }
 }
 
 // ---- The editor (T-0.6-05/06/07/10)
@@ -955,6 +975,47 @@ TEST_CASE ("Dragging a filter handle sets its cutoff as one gesture", "[unit][vi
     CHECK (spectrum.curveY (100.0f) < before);
     f.param (ParamId::toneOn).setValueNotifyingHost (0.0f);
     CHECK (handle.getAlpha() < 1.0f);
+}
+
+TEST_CASE ("Dragging the mid band's handle sets its frequency and gain as one gesture",
+           "[unit][visual][ui][plugin][tone]")
+{
+    Fixture f;
+    f.editor->showSpectrum();
+    auto& spectrum = f.editor->getVisualiser().getSpectrum();
+    auto& handle = spectrum.getMidHandle();
+    GestureCounter frequencyGestures (f.param (ParamId::toneMidFreq));
+    GestureCounter gainGestures (f.param (ParamId::toneMidGain));
+
+    // At 0 dB it sits on the flat part of the curve, at 1 kHz.
+    const auto centre = handle.getBounds().getCentre().toFloat();
+    CHECK_THAT (centre.x, WithinAbs (spectrum.xForFrequency (1000.0f), 1.0));
+    CHECK_THAT (centre.y, WithinAbs (spectrum.curveY (1000.0f), 1.0));
+
+    // Up and to the right: a boost at 2.5 kHz.
+    const juce::Point<float> target (spectrum.xForFrequency (2500.0f), centre.y - 20.0f);
+    const auto wanted = spectrum.midGainForY (2500.0f, target.y);
+    CHECK (wanted > 3.0f);
+    const auto local = target - handle.getPosition().toFloat();
+    handle.mouseDown (mouseAt (handle, {12.0f, 12.0f}));
+    handle.mouseDrag (mouseAt (handle, local));
+    handle.mouseUp (mouseAt (handle, local));
+
+    CHECK_THAT (f.value (ParamId::toneMidFreq), WithinAbs (2500.0, 25.0));
+    CHECK_THAT (f.value (ParamId::toneMidGain), WithinAbs (wanted, 0.2));
+    CHECK (frequencyGestures.begins == 1);
+    CHECK (frequencyGestures.ends == 1);
+    CHECK (gainGestures.begins == 1);
+    CHECK (gainGestures.ends == 1);
+
+    // The handle follows, at the top of the bump.
+    const auto moved = handle.getBounds().getCentre().toFloat();
+    CHECK_THAT (moved.x, WithinAbs (target.x, 1.0));
+    CHECK_THAT (moved.y, WithinAbs (target.y, 1.5));
+
+    // Dragged far down, the cut stops at −12 dB.
+    spectrum.dragMidHandleTo (target.x, static_cast<float> (spectrum.getHeight()) * 2.0f);
+    CHECK_THAT (f.value (ParamId::toneMidGain), WithinAbs (-12.0, 1e-3));
 }
 
 TEST_CASE ("The visualiser's parts are named for screen readers", "[unit][visual][ui][plugin]")

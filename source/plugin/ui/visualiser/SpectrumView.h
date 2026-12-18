@@ -17,7 +17,8 @@ namespace thunder::ui
 // signal as a line and the layer as a glowing filled area, 20 Hz–20 kHz on a
 // log axis and −72…0 dB, with the Tone module's filter curve over them. The
 // curve's high-pass and low-pass handles drag left and right to set `hpFreq`
-// and `lpFreq` (one host gesture per drag) and show their value while hovered.
+// and `lpFreq` (one host gesture per drag) and show their value while hovered;
+// the mid band's handle also drags up and down, for `toneMidGain`.
 // The curve's flat part sits on the −12 dB line so it never hides under the
 // top edge. With Tone switched off the curve is drawn dimmed and still works,
 // like the module's own controls.
@@ -39,10 +40,15 @@ public:
     float yForDecibels (float db) const noexcept;
     // Where the filter curve is at `hz`.
     float curveY (float hz) const noexcept;
+    // The mid band gain that puts the curve at `y` at `hz` (unclamped).
+    float midGainForY (float hz, float y) const noexcept;
 
     FilterResponse getFilter() const noexcept { return filter; }
     juce::Component& getHighPassHandle() noexcept;
     juce::Component& getLowPassHandle() noexcept;
+    juce::Component& getMidHandle() noexcept;
+    // [MSG] A drag of the mid band's handle to (`x`, `y`), inside a gesture; for tests.
+    void dragMidHandleTo (float x, float y);
 
 private:
     class Handle;
@@ -60,7 +66,7 @@ private:
     bool showDry = true;
     bool toneOn = true;
     FilterResponse filter;
-    std::unique_ptr<Handle> highPass, lowPass;
+    std::unique_ptr<Handle> highPass, mid, lowPass;
     std::vector<std::unique_ptr<juce::ParameterAttachment>> watchers;
 };
 

@@ -150,6 +150,10 @@ juce::String describe (ParamId id)
             return "Removes the layer's high end above this frequency.";
         case ParamId::lpSlope:
             return "How steeply the low-pass cuts, in dB per octave.";
+        case ParamId::toneMidFreq:
+            return "The centre of the mid band, between the two filters.";
+        case ParamId::toneMidGain:
+            return "Boosts or cuts the layer around the mid frequency. At 0 dB it does nothing.";
 
         // Width
         case ParamId::widthOn:

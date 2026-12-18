@@ -33,33 +33,52 @@ juce::String frequencyLabel (float hz)
 // ---- Handle
 // ----------------------------------------------------------------------------------------------------------
 
-// A cutoff handle on the curve: drag left or right; a screen reader sees a
-// slider with the parameter's value.
+// A handle on the curve. A cutoff's drags left or right; the mid band's also
+// up or down, for its gain. A screen reader sees a slider with the frequency
+// (the mid band's gain has its own knob).
 class SpectrumView::Handle final : public juce::Component
 {
 public:
-    Handle (SpectrumView& view, juce::RangedAudioParameter& p, ParamId paramId, const juce::String& name)
+    Handle (SpectrumView& view, juce::RangedAudioParameter& p, ParamId paramId, const juce::String& name,
+            juce::RangedAudioParameter* gainParameter = nullptr)
         : owner (view)
         , parameter (p)
         , id (paramId)
         , attachment (p, [this] (float) { owner.filterChanged(); }, nullptr)
+        , gain (gainParameter)
     {
+        if (gain != nullptr)
+            gainAttachment =
+                std::make_unique<juce::ParameterAttachment> (*gain, [this] (float) { owner.filterChanged(); }, nullptr);
+
         setTitle (name);
         setDescription (help::describe (id));
         setHelpText (help::describe (id));
-        setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+        setMouseCursor (gain != nullptr ? juce::MouseCursor::UpDownLeftRightResizeCursor
+                                        : juce::MouseCursor::LeftRightResizeCursor);
         setRepaintsOnMouseActivity (true);
     }
 
     float getHz() const { return realValue (parameter); }
-    juce::String getValueText() const { return parameter.getCurrentValueAsText(); }
+    juce::String getValueText() const
+    {
+        const auto text = parameter.getCurrentValueAsText();
+        return gain != nullptr ? text + "  " + gain->getCurrentValueAsText() : text;
+    }
     bool showsValue() const { return dragging || isMouseOver(); }
 
-    // [MSG] What a drag to `x` (in the view) does; also used by tests.
-    void dragTo (float x)
+    // [MSG] What a drag to (`x`, `y`) (in the view) does; also used by tests.
+    void dragTo (float x, float y = 0.0f)
     {
         const auto range = parameter.getNormalisableRange();
-        attachment.setValueAsPartOfGesture (std::clamp (owner.frequencyForX (x), range.start, range.end));
+        const auto hz = std::clamp (owner.frequencyForX (x), range.start, range.end);
+        attachment.setValueAsPartOfGesture (hz);
+        if (gainAttachment != nullptr)
+        {
+            const auto gainRange = gain->getNormalisableRange();
+            gainAttachment->setValueAsPartOfGesture (
+                std::clamp (owner.midGainForY (hz, y), gainRange.start, gainRange.end));
+        }
     }
 
     void paint (juce::Graphics& g) override
@@ -77,14 +96,22 @@ public:
     {
         dragging = true;
         attachment.beginGesture();
+        if (gainAttachment != nullptr)
+            gainAttachment->beginGesture();
         owner.repaint();
     }
 
-    void mouseDrag (const juce::MouseEvent& e) override { dragTo (e.getEventRelativeTo (&owner).position.x); }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        const auto at = e.getEventRelativeTo (&owner).position;
+        dragTo (at.x, at.y);
+    }
 
     void mouseUp (const juce::MouseEvent&) override
     {
         attachment.endGesture();
+        if (gainAttachment != nullptr)
+            gainAttachment->endGesture();
         dragging = false;
         owner.repaint();
     }
@@ -134,6 +161,8 @@ private:
     juce::RangedAudioParameter& parameter;
     ParamId id;
     juce::ParameterAttachment attachment;
+    juce::RangedAudioParameter* gain = nullptr;
+    std::unique_ptr<juce::ParameterAttachment> gainAttachment;
     bool dragging = false;
 };
 
@@ -150,12 +179,15 @@ SpectrumView::SpectrumView (const VisualModel& m, juce::AudioProcessorValueTreeS
     setInterceptsMouseClicks (false, true);
     setTitle (compact ? "Filter curve" : "Spectrum");
     setDescription ("The spectrum of the dry signal and the layer, with the Tone module's filter curve. "
-                    "Drag the handles to set the high-pass and low-pass cutoffs.");
+                    "Drag the handles to set the high-pass and low-pass cutoffs and the mid band.");
 
     highPass =
         std::make_unique<Handle> (*this, parameter (apvts, ParamId::hpFreq), ParamId::hpFreq, "High-pass cutoff");
     lowPass = std::make_unique<Handle> (*this, parameter (apvts, ParamId::lpFreq), ParamId::lpFreq, "Low-pass cutoff");
+    mid = std::make_unique<Handle> (*this, parameter (apvts, ParamId::toneMidFreq), ParamId::toneMidFreq,
+                                    "Mid band", &parameter (apvts, ParamId::toneMidGain));
     addAndMakeVisible (*highPass);
+    addAndMakeVisible (*mid);
     addAndMakeVisible (*lowPass);
 
     for (const auto id : {ParamId::hpSlope, ParamId::lpSlope, ParamId::toneOn})
@@ -175,6 +207,16 @@ juce::Component& SpectrumView::getHighPassHandle() noexcept
 juce::Component& SpectrumView::getLowPassHandle() noexcept
 {
     return *lowPass;
+}
+
+juce::Component& SpectrumView::getMidHandle() noexcept
+{
+    return *mid;
+}
+
+void SpectrumView::dragMidHandleTo (float x, float y)
+{
+    mid->dragTo (x, y);
 }
 
 void SpectrumView::setShowDry (bool show)
@@ -202,6 +244,17 @@ float SpectrumView::yForDecibels (float db) const noexcept
     return t * static_cast<float> (getHeight());
 }
 
+float SpectrumView::midGainForY (float hz, float y) const noexcept
+{
+    // The gain that puts the curve at `y` there, with the filters' own slope
+    // taken out.
+    const auto db = visualiser::maxDb - y / std::max (1.0f, static_cast<float> (getHeight())) *
+                                            (visualiser::maxDb - visualiser::minDb);
+    auto flat = filter;
+    flat.midDb = 0.0f;
+    return db - visualiser::curveTopDb - flat.decibelsAt (hz, model.getSampleRate());
+}
+
 float SpectrumView::curveY (float hz) const noexcept
 {
     const auto db = filter.decibelsAt (hz, model.getSampleRate()) + visualiser::curveTopDb;
@@ -218,6 +271,8 @@ void SpectrumView::filterChanged()
     filter.highPass24 = steep (ParamId::hpSlope);
     filter.lowPassHz = value (ParamId::lpFreq);
     filter.lowPass24 = steep (ParamId::lpSlope);
+    filter.midHz = value (ParamId::toneMidFreq);
+    filter.midDb = value (ParamId::toneMidGain);
     toneOn = value (ParamId::toneOn) >= 0.5f;
 
     resized();
@@ -230,7 +285,7 @@ void SpectrumView::resized()
         return;
 
     const auto hit = static_cast<float> (size::filterHandleHit);
-    for (auto* handle : {highPass.get(), lowPass.get()})
+    for (auto* handle : {highPass.get(), mid.get(), lowPass.get()})
     {
         const auto hz = handle->getHz();
         handle->setBounds (
@@ -341,7 +396,7 @@ void SpectrumView::paintCurve (juce::Graphics& g)
 
 void SpectrumView::paintBubble (juce::Graphics& g)
 {
-    for (auto* handle : {highPass.get(), lowPass.get()})
+    for (auto* handle : {highPass.get(), mid.get(), lowPass.get()})
     {
         if (!handle->showsValue())
             continue;

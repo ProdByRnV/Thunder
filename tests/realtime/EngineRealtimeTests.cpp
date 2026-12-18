@@ -291,6 +291,8 @@ TEST_CASE ("Switching every module, Output Mode, Mix and the gains, and a reset,
                 snapshot.set (ParamId::outputMode, (chunk / 33) % 2 == 0 ? 0.0f : 1.0f);
                 snapshot.set (ParamId::mix, static_cast<float> (chunk % 101));
                 snapshot.set (ParamId::hpFreq, 20.0f + static_cast<float> (chunk % 50) * 39.0f);
+                snapshot.set (ParamId::toneMidFreq, 100.0f + static_cast<float> (chunk % 64) * 150.0f);
+                snapshot.set (ParamId::toneMidGain, (chunk / 37) % 3 == 0 ? 0.0f : static_cast<float> (chunk % 25) - 12.0f);
                 snapshot.set (ParamId::widthAmount, static_cast<float> (chunk % 201));
                 snapshot.set (ParamId::autoGain, (chunk / 41) % 2 == 0 ? 1.0f : 0.0f);
                 snapshot.set (ParamId::safetyLimiter, (chunk / 53) % 2 == 0 ? 1.0f : 0.0f);

@@ -19,12 +19,26 @@ namespace thunder::dsp
 // between them is a 30 ms crossfade between two filters that are already
 // settled, never a click. Cutoffs glide in equal ratios over 50 ms
 // (util::FrequencySmoother); the TPT filters (Svf) stay clean while they move.
-// The high-pass comes first, then the low-pass.
+// The high-pass comes first, then the mid band, then the low-pass.
+//
+// The mid band (FR-TONE-003) is a peak: a TPT bell (Simper), the state-variable
+// filter's band output added to the input, boosting or cutting up to 12 dB
+// around its frequency. Its width follows the gain, so a small boost or cut
+// stays broad and gentle. At 0 dB it is left out entirely, so a project that
+// doesn't use it sounds bit for bit as before; it starts again from silence
+// with its gain at 0 dB, so it fades in without a click.
 class ToneModule final : public Module
 {
 public:
     // Cutoffs are kept below this fraction of the sample rate.
     static constexpr double kMaxNormalisedCutoff = 0.45;
+    // The mid band's Q at 0 dB (about two octaves wide).
+    static constexpr double kMidQ = 0.7;
+
+    // The mid band's filter damping (1/Q) and the gain its band output is
+    // scaled by, for a gain in dB (also used to draw the curve).
+    static double midDamping (double decibels) noexcept;
+    static double midBandGain (double decibels) noexcept;
 
     void prepare (const PrepareSpec& spec) override;
     void reset() noexcept override;
@@ -45,9 +59,23 @@ private:
         float process (int channel, float x, float steep) noexcept;
     };
 
+    // The peak between the filters.
+    struct Mid
+    {
+        Svf filter;
+        Svf::Coefficients coefficients;
+        float bandGain = 0.0f; // 0 at 0 dB
+        util::FrequencySmoother frequency;
+        util::LinearSmoother decibels;
+        bool active = false; // whether it is running (not at 0 dB)
+
+        void update (double rate) noexcept;
+    };
+
     double sampleRate = 48000.0;
     int numChannels = 2;
     Filter highPass, lowPass;
+    Mid mid;
     bool firstChunk = true;
 };
 

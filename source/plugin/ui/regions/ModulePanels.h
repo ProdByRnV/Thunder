@@ -206,8 +206,10 @@ private:
     ParameterWatcher modeWatcher; // Decay reads in seconds for the mode
 };
 
-// Row 2 (UI.md §11.6): the filter curve over the live spectrum, with the same
-// draggable handles as the spectrum view, and "Open in Spectrum".
+// Row 1, in the order the sound goes through them: the high-pass and its slope,
+// the mid band's frequency and gain, the low-pass and its slope. Row 2 (UI.md
+// §11.6): the filter curve over the live spectrum, with the same draggable
+// handles as the spectrum view, and "Open in Spectrum".
 class TonePanel final : public ModulePanel
 {
 public:
@@ -227,6 +229,8 @@ private:
 
     ThunderKnob& highPass;
     SegmentedControl& highPassSlope;
+    ThunderKnob& midFrequency;
+    ThunderKnob& midGain;
     ThunderKnob& lowPass;
     SegmentedControl& lowPassSlope;
     SpectrumView curve;

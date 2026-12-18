@@ -93,7 +93,7 @@ inline constexpr std::array<GroupDef, 12> kGroupDefs{{
 }};
 
 // JUCE parameter version hint for a Thunder release: v0.5 → 5, v1.0 → 100,
-// v2.0 → 200. Hosts (AU in particular) use it to tell parameters added in a
+// v2.0 → 200, v2.1 → 201. Hosts (AU in particular) use it to tell parameters added in a
 // later release apart from the original set, so it must only ever increase.
 constexpr int versionHint (int major, int minor) noexcept
 {
@@ -103,6 +103,23 @@ constexpr int versionHint (int major, int minor) noexcept
 inline constexpr int kReleaseV0_5 = versionHint (0, 5);
 inline constexpr int kReleaseV1_0 = versionHint (1, 0);
 inline constexpr int kReleaseV2_0 = versionHint (2, 0);
+inline constexpr int kReleaseV2_1 = versionHint (2, 1);
+
+// The releases that added parameters after v1.0, in order. Each one's come
+// after all earlier ones', in host groups of their own (PRD DEC-076, DEC-080).
+inline constexpr std::array<int, 2> kLaterReleases{kReleaseV2_0, kReleaseV2_1};
+
+// Which block of the parameter list a version hint belongs to: 0 for v1.0 and
+// before, then 1, 2… for each of kLaterReleases; −1 for any other hint.
+constexpr int releaseBlock (int hint) noexcept
+{
+    if (hint <= kReleaseV1_0)
+        return hint > 0 ? 0 : -1;
+    for (std::size_t i = 0; i < kLaterReleases.size(); ++i)
+        if (kLaterReleases[i] == hint)
+            return static_cast<int> (i) + 1;
+    return -1;
+}
 
 // Index of every parameter. The order matches kParamDefs (checked at compile
 // time below) and is the order hosts list the parameters in.
@@ -205,9 +222,12 @@ enum class ParamId : int
     pitchBFine,
     pitchBLevel,
     shapeCustom, // Shape (§9.10)
+    // ---- v2.1: after everything in v2.0 ----
+    toneMidFreq, // Tone (§9.8)
+    toneMidGain,
 };
 
-inline constexpr std::size_t kNumParams = static_cast<std::size_t> (ParamId::shapeCustom) + 1;
+inline constexpr std::size_t kNumParams = static_cast<std::size_t> (ParamId::toneMidGain) + 1;
 
 constexpr std::size_t toIndex (ParamId id) noexcept
 {
@@ -297,10 +317,17 @@ constexpr ParamDef v1_0 (ParamDef d) noexcept
     return d;
 }
 
-// ... and one that first ships in v2.0.
+// ... one that first ships in v2.0 ...
 constexpr ParamDef v2_0 (ParamDef d) noexcept
 {
     d.versionHint = kReleaseV2_0;
+    return d;
+}
+
+// ... and one that first ships in v2.1.
+constexpr ParamDef v2_1 (ParamDef d) noexcept
+{
+    d.versionHint = kReleaseV2_1;
     return d;
 }
 } // namespace detail
@@ -422,6 +449,12 @@ inline constexpr std::array<ParamDef, kNumParams> kParamDefs {{
 
     // ---- Shape (§9.10) ---------------------------------------------------------------------------------------------
     detail::v2_0 (detail::boolParam   (ParamId::shapeCustom, "shapeCustom", "Shape Custom", Group::Shape, false)),
+
+    // ==== v2.1: after everything in v2.0, in group order again =======================================================
+
+    // ---- Tone (§9.8) -----------------------------------------------------------------------------------------------
+    detail::v2_1 (detail::floatParam  (ParamId::toneMidFreq, "toneMidFreq", "Mid Freq", Group::Tone, 100.0f, 10000.0f, 1000.0f, Unit::Hertz, Taper::Log)),
+    detail::v2_1 (detail::floatParam  (ParamId::toneMidGain, "toneMidGain", "Mid Gain", Group::Tone, -12.0f, 12.0f, 0.0f, Unit::Decibels)),
 }};
 // clang-format on
 
@@ -462,14 +495,17 @@ consteval bool tableIsConsistent()
             return false;
         if (d.taper == Taper::Log && !(d.min > 0.0f))
             return false;
-        // v1.0's parameters first, then v2.0's; in each, groups are contiguous
-        // and in Group order.
-        const auto isLater = d.versionHint > kReleaseV1_0;
-        const auto wasLater = i > 0 && kParamDefs[i - 1].versionHint > kReleaseV1_0;
-        if (wasLater && !isLater)
-            return false;
-        if (i > 0 && isLater == wasLater && kParamDefs[i - 1].group > d.group)
-            return false;
+        // v1.0's parameters first, then v2.0's, then v2.1's; in each, groups
+        // are contiguous and in Group order.
+        const auto block = releaseBlock (d.versionHint);
+        if (block < 0)
+            return false; // a release that isn't listed
+        if (i > 0)
+        {
+            const auto previous = releaseBlock (kParamDefs[i - 1].versionHint);
+            if (previous > block || (previous == block && kParamDefs[i - 1].group > d.group))
+                return false;
+        }
 
         for (std::size_t j = 0; j < i; ++j)
             if (kParamDefs[j].id == d.id)

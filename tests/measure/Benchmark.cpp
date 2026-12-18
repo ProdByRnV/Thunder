@@ -80,6 +80,7 @@ TEST_CASE ("Block-processing benchmark", "[.][measure][benchmark]")
                           ParamId::staticTgtFilter, ParamId::staticTgtPan})
         everything.set (id, 1.0f);
     everything.set (ParamId::staticRate, 8.0f);
+    everything.set (ParamId::toneMidGain, 4.0f); // the mid band running
     auto spectral = everything;
     spectral.set (ParamId::duckMode, static_cast<float> (params::enumIndex (params::DuckMode::Spectral)));
 

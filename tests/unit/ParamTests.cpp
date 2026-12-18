@@ -45,7 +45,8 @@ TEST_CASE ("The parameter table holds every parameter, each with its release", "
     const std::array<std::string_view, 9> v2_0{"pitchBOn",       "pitchBMode",      "pitchBOctave",
                                                "pitchBInterval", "pitchBDirection", "pitchBSemitones",
                                                "pitchBFine",     "pitchBLevel",     "shapeCustom"};
-    CHECK (kNumParams == 75u + v2_0.size());
+    const std::array<std::string_view, 2> v2_1{"toneMidFreq", "toneMidGain"};
+    CHECK (kNumParams == 75u + v2_0.size() + v2_1.size());
 
     // v1.0's keep their places: what comes later goes behind them.
     CHECK (toIndex (ParamId::variationAmount) == 74u);
@@ -73,7 +74,9 @@ TEST_CASE ("The parameter table holds every parameter, each with its release", "
         CHECK (findParam (def.id) == def.param);
         const auto isV1_0 = std::find (v1_0.begin(), v1_0.end(), def.id) != v1_0.end();
         const auto isV2_0 = std::find (v2_0.begin(), v2_0.end(), def.id) != v2_0.end();
-        CHECK (def.versionHint == (isV2_0 ? kReleaseV2_0 : isV1_0 ? kReleaseV1_0 : kReleaseV0_5));
+        const auto isV2_1 = std::find (v2_1.begin(), v2_1.end(), def.id) != v2_1.end();
+        CHECK (def.versionHint ==
+               (isV2_1 ? kReleaseV2_1 : isV2_0 ? kReleaseV2_0 : isV1_0 ? kReleaseV1_0 : kReleaseV0_5));
         CHECK (def.automatable);
 
         if (def.kind == Kind::Choice)
@@ -108,6 +111,8 @@ TEST_CASE ("Parameter defaults follow the PRD", "[unit][params]")
     CHECK (defaults.getChoice<FilterSlope> (ParamId::hpSlope) == FilterSlope::Db24);
     CHECK_THAT (defaults.get (ParamId::lpFreq), WithinAbs (16000.0, 1e-6));
     CHECK (defaults.getChoice<FilterSlope> (ParamId::lpSlope) == FilterSlope::Db12);
+    CHECK_THAT (defaults.get (ParamId::toneMidFreq), WithinAbs (1000.0, 1e-6));
+    CHECK_THAT (defaults.get (ParamId::toneMidGain), WithinAbs (0.0, 1e-6)); // changes nothing
     CHECK_THAT (defaults.get (ParamId::widthAmount), WithinAbs (100.0, 1e-6));
 
     // v1.0's modules arrive switched off, so older sounds don't change.

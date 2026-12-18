@@ -156,10 +156,12 @@ Filters on the layer. [On]
 |---|---|---|
 | High-pass | Removes the layer's low end below this frequency, so it never muddies your bass. | 20–2000 Hz [200 Hz] |
 | HP Slope | How steeply the high-pass cuts. | 12 or 24 dB/oct [24] |
+| Mid freq | The centre of the mid band. | 100 Hz–10 kHz [1 kHz] |
+| Mid gain | Boosts or cuts the layer around the mid frequency: a little presence, or room for a vocal. At 0 dB the band does nothing. | −12 to +12 dB [0 dB] |
 | Low-pass | Removes the layer's high end above this frequency. | 1–20 kHz [16 kHz] |
 | LP Slope | How steeply the low-pass cuts. | 12 or 24 dB/oct [12] |
 
-The Tone panel shows the filter curve; **Open in Spectrum** shows it over the live spectrum, where you can drag the filters' handles.
+The Tone panel shows the filter curve; **Open in Spectrum** shows it over the live spectrum, where you can drag the filters' handles. Drag the middle handle sideways to move the mid band and up or down to boost or cut it.
 
 ### Width
 
@@ -324,7 +326,7 @@ Closing the panel (✕, Esc, or a click on a module) always goes back to your ow
 ## Visualiser and meters
 
 - **WAVE** shows your melody (dim) and the layer (glowing) scrolling in time with your song, with bar numbers and beat lines. Grains appear as sparks: further left reads further back, higher is pitched up, violet is panned out.
-- **SPECTRUM** shows the layer and your melody from 20 Hz to 20 kHz with the Tone filter curve. Drag its handles to set the high-pass and low-pass.
+- **SPECTRUM** shows the layer and your melody from 20 Hz to 20 kHz with the Tone filter curve. Drag its handles to set the high-pass, the mid band and the low-pass.
 - Switch with WAVE | SPECTRUM in the corner. Right-click for 1, 2 or 4 bars, Freeze, Show dry and Show grains.
 - **Lightning** strikes on the layer's stronger attacks, brighter the louder the output. Static's Amount sets how readily it strikes. Never more than three flashes a second, and only the visualiser lights up. **Reduce motion** in Settings turns it off.
 
