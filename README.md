@@ -17,8 +17,6 @@ Thunder is an audio effect plugin for your DAW that turns a simple melody into a
 
 Made by **[@ProdByRnV](https://www.instagram.com/prodbyrnv/)** — follow on Instagram for new sounds and updates.
 
-> **Status: in development.** The first release, v1.0, will be published on the [Releases](https://github.com/ProdByRnV/Thunder/releases) page.
-
 ## Formats and platforms
 
 | Platform | Formats |
