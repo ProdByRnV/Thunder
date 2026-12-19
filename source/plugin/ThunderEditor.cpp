@@ -169,14 +169,14 @@ ThunderEditor::ThunderEditor (ThunderProcessor& p)
     , content (*this)
     , topBar (p.getValueTreeState(), p.getPresetManager())
     , visualiser (visuals, p.getValueTreeState())
-    , chain (p.getValueTreeState(), {{"Pitch", ParamId::pitchOn},
-                                     {"Time", ParamId::timeOn},
-                                     {"Grains", ParamId::grainOn},
+    , chain (p.getValueTreeState(), {{"Pitch", ParamId::pitchOn, params::ChainModule::Pitch},
+                                     {"Time", ParamId::timeOn, params::ChainModule::Time},
+                                     {"Grains", ParamId::grainOn, params::ChainModule::Grains},
                                      {"Static", ParamId::staticOn},
-                                     {"Space", ParamId::spaceOn},
-                                     {"Tone", ParamId::toneOn},
-                                     {"Width", ParamId::widthOn},
-                                     {"Shape", ParamId::shapeOn},
+                                     {"Space", ParamId::spaceOn, params::ChainModule::Space},
+                                     {"Tone", ParamId::toneOn, params::ChainModule::Tone},
+                                     {"Width", ParamId::widthOn, params::ChainModule::Width},
+                                     {"Shape", ParamId::shapeOn, params::ChainModule::Shape},
                                      {"Duck", ParamId::duckOn}})
     , output (p.getValueTreeState(), visuals.getMeters())
     , captureWidget (p)

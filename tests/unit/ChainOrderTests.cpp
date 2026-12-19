@@ -144,3 +144,116 @@ TEST_CASE ("A new order comes in with a short dip, never a click", "[unit][chain
     CHECK (quietest < 0.2 * rms (changeAt - 4800, 4800));
     CHECK (rms (changeAt + 9600, 4800) > 0.3 * rms (changeAt - 4800, 4800));
 }
+
+// ---- The chain rail (10B) ------------------------------------------------------------------------------------------
+
+#include "plugin/ThunderEditor.h"
+#include "plugin/ThunderProcessor.h"
+#include "support/TestSettings.h"
+
+namespace
+{
+// Node indices in the rail (the module panels' order).
+constexpr int kPitch = 0, kTime = 1, kGrains = 2, kStatic = 3, kSpace = 4, kTone = 5, kWidth = 6, kShape = 7, kDuck = 8;
+
+struct WithEditor
+{
+    juce::File settings = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                              .getChildFile ("ThunderChainTests-" + juce::Uuid().toString() + ".xml");
+    ThunderProcessor processor;
+    std::unique_ptr<juce::AudioProcessorEditor> owner;
+    ThunderEditor* editor = nullptr;
+
+    WithEditor()
+    {
+        test::chooseMotion (settings);
+        processor.setSettingsFile (settings);
+        processor.prepareToPlay (kRate, 512);
+        owner.reset (processor.createEditorAndMakeActive());
+        editor = dynamic_cast<ThunderEditor*> (owner.get());
+        REQUIRE (editor != nullptr);
+    }
+
+    ~WithEditor()
+    {
+        processor.editorBeingDeleted (owner.get());
+        owner.reset();
+        settings.deleteFile();
+    }
+
+    ui::ChainRail& rail() { return editor->getChain(); }
+
+    ChainOrder hostOrder()
+    {
+        auto s = ParamSnapshot::defaults();
+        for (const auto slot : params::kChainSlots)
+        {
+            auto* p = processor.getValueTreeState().getParameter (ui::paramIdString (slot));
+            s.set (slot, p->convertFrom0to1 (p->getValue()));
+        }
+        return params::chainOrderOf (s);
+    }
+};
+} // namespace
+
+TEST_CASE ("The rail shows the modules in the chain's order, Static and Duck in their places", "[unit][chain][ui]")
+{
+    WithEditor f;
+    auto& rail = f.rail();
+    CHECK (rail.getDisplayOrder() == std::vector<int>{kPitch, kTime, kGrains, kStatic, kSpace, kTone, kWidth, kShape, kDuck});
+
+    rail.setOrder (kSpaceFirst);
+    CHECK (f.hostOrder() == kSpaceFirst);
+    const std::vector<int> shown{kSpace, kGrains, kTone, kStatic, kPitch, kTime, kWidth, kShape, kDuck};
+    CHECK (rail.getDisplayOrder() == shown);
+    for (std::size_t p = 1; p < shown.size(); ++p)
+        CHECK (rail.getNode (shown[p - 1]).getX() < rail.getNode (shown[p]).getX());
+
+    // The first place carries the first slot, now Space's.
+    const auto first = ui::paramIdString (ParamId::chainSlot1);
+    CHECK (rail.getNode (kSpace).findChildWithID (first) != nullptr);
+    CHECK (rail.getNode (kPitch).findChildWithID (first) == nullptr);
+
+    // From the host (a preset, Morph, undo) as well.
+    auto* slot1 = f.processor.getValueTreeState().getParameter ("chainSlot1");
+    slot1->setValueNotifyingHost (slot1->convertTo0to1 (static_cast<float> (params::enumIndex (ChainModule::Shape))));
+    CHECK (rail.getDisplayOrder().front() == kShape);
+}
+
+TEST_CASE ("A module dragged along the rail, or moved with Ctrl and the arrows, takes its new place",
+           "[unit][chain][ui]")
+{
+    WithEditor f;
+    auto& rail = f.rail();
+
+    // Shape dropped on Pitch's place: first in the chain.
+    rail.dropModule (kShape, static_cast<float> (rail.getNode (kPitch).getBounds().getCentreX()));
+    CHECK (f.hostOrder() == ChainOrder{ChainModule::Shape, ChainModule::Pitch, ChainModule::Time, ChainModule::Grains,
+                                       ChainModule::Space, ChainModule::Tone, ChainModule::Width});
+
+    // Dropped where it is: nothing changes, and it goes back to its place.
+    const auto before = f.hostOrder();
+    const auto x = rail.getNode (kShape).getX();
+    rail.dropModule (kShape, static_cast<float> (rail.getNode (kShape).getBounds().getCentreX() + 3));
+    CHECK (f.hostOrder() == before);
+    CHECK (rail.getNode (kShape).getX() == x);
+
+    // Ctrl (⌘) → and ←, one place at a time; never past the ends; Static stays.
+    const juce::ModifierKeys command{juce::ModifierKeys::commandModifier};
+    auto& pitch = rail.getNode (kPitch);
+    CHECK (pitch.keyPressed (juce::KeyPress (juce::KeyPress::rightKey, command, 0)));
+    CHECK (f.hostOrder()[2] == ChainModule::Pitch);
+    CHECK (rail.getNode (kShape).keyPressed (juce::KeyPress (juce::KeyPress::leftKey, command, 0)));
+    CHECK (f.hostOrder()[0] == ChainModule::Shape);
+    CHECK (rail.getNode (kStatic).keyPressed (juce::KeyPress (juce::KeyPress::rightKey, command, 0)));
+    CHECK (rail.getDisplayOrder()[3] == kStatic);
+
+    // A plain click still shows the module.
+    rail.clickNode (kTone);
+    CHECK (f.editor->getSelectedModule() == kTone);
+
+    // Reset order: the usual one, and the rail as it always looked.
+    rail.resetOrder();
+    CHECK (f.hostOrder() == params::kUsualChainOrder);
+    CHECK (rail.getDisplayOrder() == std::vector<int>{kPitch, kTime, kGrains, kStatic, kSpace, kTone, kWidth, kShape, kDuck});
+}

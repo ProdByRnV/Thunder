@@ -3,6 +3,13 @@
 All notable changes to Thunder are listed here. Versions follow [Semantic Versioning](https://semver.org).
 Each release's notes on GitHub are taken from its section below.
 
+## 2.3.0
+
+Put the modules in any order you like.
+
+- **Reorder the chain:** drag a module along the chain to move it: put the reverb before the grains, the pitch shift after the reverb, or Shape first. Each order makes a different sound from the same settings, and it's saved with your project and your presets. Ctrl (⌘ on a Mac) with ← or → moves the selected module from the keyboard, and right-click the chain for Reset order. Static and Duck keep their places. Projects and presets from earlier versions keep the usual order.
+- **Saving is exact:** a project you open and save again now saves exactly the same settings, down to the last digit.
+
 ## 2.2.0
 
 Two ways to play things backwards: the layer itself, a beat or a bar at a time, and the reverb swelling into each beat or bar. Projects and presets from earlier versions sound as before.

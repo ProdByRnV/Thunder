@@ -38,7 +38,7 @@ Thunder delays its output by about 82 ms (Standard quality) and tells your DAW, 
 From top to bottom:
 
 - **Top bar:** the Thunder logo (opens About), the preset bar (name, ◄ ►, ☆, ⋯), Morph, Generate, the key controls with the key badge, the Settings gear and ⓘ About.
-- **Chain:** the modules in the order they process the sound: Pitch, Time, Grains, Static, Space, Tone, Width, Shape and Duck. Click a module's name to show its controls; click its dot to switch it on or off.
+- **Chain:** the modules in the order they process the sound: Pitch, Time, Grains, Static, Space, Tone, Width, Shape and Duck. Click a module's name to show its controls; click its dot to switch it on or off. [Drag a module](#reordering-the-chain) to change the order.
 - **Module panel:** the controls of the selected module, with a live display of what it's doing. Next to the switch, ↺ resets that module's controls and the padlock keeps them as they are when you [generate](#generate) layers.
 - **Output panel:** Output Mode, Mix, Layer, In, Out, Auto Gain, the safety limiter and the meters. Always in view.
 - **Visualiser** with the **Perform** panel beside it.
@@ -53,6 +53,16 @@ From top to bottom:
 - Resize the window from its bottom-right corner (75% to 200%, in 5% steps) or in Settings. Each project remembers its size.
 
 Every control can be automated in your DAW and is saved with your project. Moving or automating a control never clicks, and switching modules fades them in and out.
+
+### Reordering the chain
+
+Drag Pitch, Time, Grains, Space, Tone, Width or Shape along the chain and let go where you want it: the sound goes through the modules in the new order. Reverb before grains scatters the reverb into sparks; the pitch shift after the reverb shifts the whole space; Shape first chops the sound before the reverb, so the reverb rings through the gaps.
+
+- **From the keyboard:** with a module selected, **Ctrl** (**⌘** on a Mac) with **←** or **→** moves it one place.
+- **Right-click the chain** (or **Shift F10**) for **Move earlier**, **Move later** and **Reset order**.
+- **Static and Duck stay put:** Static moves other modules' controls rather than processing the sound, and Duck always works last, on the finished layer.
+- The order is saved with your project and with your presets. Projects and presets from earlier versions use the usual order.
+- When the order changes, the layer drops out for about a tenth of a second while the modules settle into their new places (your melody keeps playing). The latency never changes.
 
 ## Key and scale
 
@@ -358,10 +368,10 @@ The gear in the top bar.
 Everything in Thunder works without a mouse.
 
 - **Tab** moves to the next control and **Shift Tab** back, in reading order: the top bar, the visualiser, Perform, the modules, the selected module's controls, Output, then Capture. A control shows its description when you reach it (if tooltips are on in Settings).
-- **Arrow keys** turn a knob, and move between the modules in the chain. **Space** switches a module on or off, or presses the focused button.
+- **Arrow keys** turn a knob, and move between the modules in the chain. **Ctrl** (**⌘**) with an arrow moves a module along the chain. **Space** switches a module on or off, or presses the focused button.
 - **On the filter curve** (Tone, or the Spectrum view), Tab reaches the high-pass, mid band and low-pass handles. **←** and **→** move one, and **↑** and **↓** do too (on the mid band they boost and cut instead). Hold **Shift** for small steps.
 - **In a drawn shape**, **←** and **→** go from point to line to point. **↑** and **↓** raise or lower a point or bend a line, and **Ctrl** (**⌘** on a Mac) with **←** or **→** moves a point along the cycle. Hold **Shift** for small steps. **Insert** or **+** adds a point, **Delete** removes one (or straightens a line), and **Ctrl Z** (**⌘ Z**) undoes.
-- **Shift F10** opens the menu you'd get by right-clicking: the visualiser's options, a capture's **Save as…** and **Show in folder**, a layer's or a drawn shape's menu. **Enter** also opens a capture's menu.
+- **Shift F10** opens the menu you'd get by right-clicking: the visualiser's options, a capture's **Save as…** and **Show in folder**, a layer's, a drawn shape's or the chain's menu. **Enter** also opens a capture's menu.
 - **Esc** closes Settings, About, the preset browser, the save form and the capture tray. While one of them is open, Tab stays inside it.
 
 ## Tips

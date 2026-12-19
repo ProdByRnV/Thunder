@@ -48,6 +48,24 @@ TEST_CASE ("Editor snapshot", "[.][editorshot]")
     e.selectModule (2);
     save (e, "module2-200", 2.0f);
 
+    // The chain in another order: Space, Grains, Tone, (Static), Pitch, Time, Width, Shape.
+    {
+        auto& apvts = processor.getValueTreeState();
+        const int order[] = {3, 2, 4, 0, 1, 5, 6};
+        for (int i = 0; i < 7; ++i)
+        {
+            auto* slot = apvts.getParameter ("chainSlot" + juce::String (i + 1));
+            slot->setValueNotifyingHost (slot->convertTo0to1 (static_cast<float> (order[i])));
+        }
+        e.selectModule (4);
+        save (e, "chain-reordered", 1.0f);
+        for (int i = 0; i < 7; ++i)
+        {
+            auto* slot = apvts.getParameter ("chainSlot" + juce::String (i + 1));
+            slot->setValueNotifyingHost (slot->getDefaultValue());
+        }
+    }
+
     // Time reversing by the beat.
     {
         auto* reverse = processor.getValueTreeState().getParameter ("timeReverse");

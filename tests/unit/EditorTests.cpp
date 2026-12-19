@@ -219,8 +219,6 @@ TEST_CASE ("Every host parameter has a control", "[unit][ui]")
 
     for (const auto& def : params::kParamDefs)
     {
-        if (def.group == params::Group::Chain)
-            continue; // TODO(10B): the chain rail's places carry them
         const auto id = juce::String::fromUTF8 (def.id.data(), static_cast<int> (def.id.size()));
         INFO (id);
         CHECK (has (*f.editor, id));
